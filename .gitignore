@@ -93,3 +93,7 @@ android-sdk/ -e
 # Environment files
 *.env
 *.env.*
+
+# Metro and Expo
+.metro-cache/
+.expo/
