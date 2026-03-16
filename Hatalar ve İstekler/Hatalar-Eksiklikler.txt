@@ -1,0 +1,17 @@
+Ana sayfadan mülkler sekmesine geçerken ekran değişmesi geçişi değişmeli, daha akıcı ve yeni ekran açılma hissi tamamen gitmeli, doğal akıcı ve estetik bir geçiş olmalı aynı şekilde diğer ekran geçişlerinde de aynısı uygulanmalı.
+
+Mülkler sayfasında harf hataları giderilmeli.
+
+Ekle seçeneğinde Ev sahibi ekleme sayfası çalışmıyor.
+
+Ekle seçeneğinde mülk oluştur seçeneği tıklanıldığında yeni bir ekran tasarımı eklenilmeli.
+
+Kiracı ekle ekranı tekrardan dizayn edilmeli daha düzgün bir tasarıma sahip olmalı.
+
+Ana sayfa ekranından ayarlar sayfasına giriş yapamıyorum. Grişi sadece sözleşmeler sayfasına tıkladığımda yapabiliyorum. Ayarlar sayfasına giriş yaptığımda alt bardaki navigasyon tasarımı bambaşka tasarıma dönüşmüş. Her rol ve her ekrandaki alt navigasyon barı bire bir aynı olmalı.
+
+Mülk ekle ekranı, kiracı ekle ve ev sahibi ekle ekranı mülk ekle ekranının tasarım ve çalışma yapısına benzemeli, mülk ekleme ekranı çalışmıyor.
+
+Sözleşmeler sayfasında kiralanan ve kiracısı olan evler görünmeli, burada her evin geçmiş bilgileri ne zaman kiralandığı görünmeli. Aynı zamanda kiracının her ay yüklemiş olduğu ödeme dekontları ve daha önceden bir arıza kaydı var ise bunların da detayları görünmeli.
+
+Ayarlar sayfasına mülk arızaları yazan bir buton eklemelisin, bu buton her rolde görünmeli ama sadece kiracı bir arıza kaydı oluşturabilir, ev sahibi ve emlakçı sadece arızanın durumunu görebilmeli. Emlakçı ve emlakçı çalışanı ise arıza ile ilgili nasıl işlemler yapıldığını işlemlerin ilerleyip ilerlemediğini işleyebilmeli ve arıza kaydının onarıldığını ve bunu kiracıya bildirip onay istemeli, bu onay 5gün içerisinde onaylanmazsa otomatik olarak onaylanmış sayılmalı.

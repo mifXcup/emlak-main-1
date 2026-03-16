@@ -1,0 +1,5 @@
+Ana sayfaya tamamen aktif çalışan bir takvim, bu takvim tüm kullanıcılarda aktif olarak çalışmalı. Takvim kira günlerini sözleşme yenilenme tarihleri ve aidat günlerini göstermeli. Basit çalışır ve tasarım renklerine uygun şeffaf bir tasarım olmalı. Kullanıcılara özel nasıl bir işlevi olmalı anlatıyorum;
+-Emlakçı ana sayfasında bulunacak olan takvim ev kiracıların ne zaman ödeme yapmasını göstermeli. Örnek, a dairesi 15.05.2026 tarihinde kirasını ödemesi gerekiyor, bunu burada işaretlemeli göstermeli.
+-kiracı ana sayfasında bulunan takvimde kira ve aidat günlerini işaretleyen bir takvim yapısı olmalı.
+-Ev sahibi ana sayfasında bulunan takvimde ise gelecek olan kiraların günlerini işaretleyen bir takvim olmalı.
+Bu takvim yapısı güncel olmalı günü düzgün saymalı, en önemlisi ana sayfa yapısını bozmadan şık, uyumlu ve devam eden bir takvim tasarımı olmalı.

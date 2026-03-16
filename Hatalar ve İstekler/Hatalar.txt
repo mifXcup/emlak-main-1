@@ -1,0 +1,1 @@
+uygulamanın ana ekranında sözleşmeler ekranına tıklanıldığında bizi başka bir ana ekran yapısına götürüyor yani bir buton altınd komple yeni bir uygulama altyapısı bizi karşılıyor. Bu hem tasarımsal hem de ciddi bir mantık hatası teşkil ediyor. Sözleşmeler kısmının alt başlıkları ve yanlış oluşturulan ekran yapısı derhal temizlenmeli

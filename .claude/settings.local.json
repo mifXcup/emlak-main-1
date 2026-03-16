@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s -X GET \"https://ntpifrkhqpsdnohhmaor.supabase.co/rest/v1/properties?limit=3\" -H \"apikey: sb_secret_DR7x5-WQT7ma5miHBjQERA_w1gDU30_\" -H \"Authorization: Bearer sb_secret_DR7x5-WQT7ma5miHBjQERA_w1gDU30_\" -H \"Content-Type: application/json\" -H \"Prefer: count=exact\")",
+      "Bash(del \"c:\\\\Users\\\\senoc\\\\Desktop\\\\emlak-main-master\\\\implementation_plan1\")",
+      "Bash(grep -E \"\\\\.tsx$\")",
+      "Bash(grep -r \"#[0-9A-Fa-f]\\\\{3,8\\\\}\" /c/Users/user/Downloads/emlak-main-1/frontend/app --include=\"*.tsx\")"
+    ]
+  }
+}
