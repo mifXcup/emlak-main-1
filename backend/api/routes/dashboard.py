@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
-from backend.core.database import supabase
-from backend.core.security import get_current_user
+from core.database import supabase
+from core.security import get_current_user
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 

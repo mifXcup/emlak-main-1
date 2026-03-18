@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, Depends
 from datetime import datetime
-from backend.core.database import supabase
-from backend.models.schemas import CreatePropertyRequest, AssignTenantRequest
-from backend.core.security import get_current_user
+from core.database import supabase
+from models.schemas import CreatePropertyRequest, AssignTenantRequest
+from core.security import get_current_user
 
 router = APIRouter(prefix="/properties", tags=["properties"])
 

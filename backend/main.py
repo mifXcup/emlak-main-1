@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 import logging
-from backend.api.routes import auth, users, properties, receipts, maintenance, dashboard
+from api.routes import auth, users, properties, receipts, maintenance, dashboard
 
 # Create the main app
 app = FastAPI()

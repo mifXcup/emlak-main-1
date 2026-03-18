@@ -1,9 +1,9 @@
 from fastapi import APIRouter, HTTPException, Depends
 from typing import Optional
 from datetime import datetime
-from backend.core.database import supabase
-from backend.models.schemas import UploadReceiptRequest, UpdateReceiptStatusRequest
-from backend.core.security import get_current_user
+from core.database import supabase
+from models.schemas import UploadReceiptRequest, UpdateReceiptStatusRequest
+from core.security import get_current_user
 
 router = APIRouter(prefix="/receipts", tags=["receipts"])
 
