@@ -1,20 +1,36 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { theme } from '../../app/theme';
 import { supabase } from '../../services/supabase';
-import { tr } from '../../app/translations';
 
+// ─── Types ────────────────────────────────────────────────────────
 type CalendarRole = 'agent' | 'landlord' | 'tenant';
+type EventType = 'rent' | 'dues' | 'renewal';
 
 interface CalendarEvent {
   id: string;
-  type: 'rent' | 'dues' | 'renewal';
-  label: string;
-  daysLeft: number;
+  type: EventType;
   date: Date;
   propertyName: string;
+  tenantName?: string;
   amount?: number;
+}
+
+interface PropertyRow {
+  id: string;
+  description: string | null;
+  address: string | null;
+  city: string | null;
+  district: string | null;
+  rent_day: number | null;
+  dues_day: number | null;
+  contract_duration: number | null;
+  created_at: string | null;
+  monthly_rent: number | null;
+  dues_amount: number | null;
+  tenant_user?: { full_name: string } | null;
 }
 
 interface CalendarWidgetProps {
@@ -22,120 +38,237 @@ interface CalendarWidgetProps {
   userId: string;
 }
 
-function getDaysLeft(targetDay: number): number {
-  const now = new Date();
-  const thisMonth = new Date(now.getFullYear(), now.getMonth(), targetDay);
-  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, targetDay);
-  const target = thisMonth >= now ? thisMonth : nextMonth;
-  const diff = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-  return diff;
+// ─── Constants ───────────────────────────────────────────────────
+const MONTH_NAMES_TR = [
+  'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+  'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
+];
+const DAY_NAMES_TR = ['PT', 'SA', 'ÇAR', 'PER', 'CU', 'CM', 'PA'];
+
+const DOT_COLORS: Record<EventType, string> = {
+  rent:    theme.calendar.rentDay,      // turuncu
+  dues:    theme.calendar.reminderDay,  // mavi
+  renewal: theme.colors.warning,        // sarı-amber
+};
+
+const EVENT_BG: Record<EventType, string> = {
+  rent:    theme.calendar.rentDayLight,
+  dues:    theme.calendar.reminderDayLight,
+  renewal: theme.colors.warningLight,
+};
+
+const EVENT_TITLE: Record<EventType, string> = {
+  rent:    'Kira Ödemesi',
+  dues:    'Aidat Ödemesi',
+  renewal: 'Sözleşme Bitiş',
+};
+
+const EVENT_ICON: Record<EventType, keyof typeof MaterialIcons.glyphMap> = {
+  rent:    'payments',
+  dues:    'receipt',
+  renewal: 'assignment',
+};
+
+const LEGEND_ITEMS: { label: string; color: string }[] = [
+  { label: 'Kira',      color: theme.calendar.rentDay },
+  { label: 'Aidat',     color: theme.calendar.reminderDay },
+  { label: 'Sözleşme',  color: theme.colors.warning },
+];
+
+// ─── Pure Helpers ────────────────────────────────────────────────
+function generateCalendarDays(
+  year: number,
+  month: number,
+): { day: number; isOverflow: boolean }[] {
+  const firstDay = new Date(year, month, 1);
+  let startDow = firstDay.getDay() - 1; // Pazartesi = 0
+  if (startDow < 0) startDow = 6;
+
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const prevMonthDays = new Date(year, month, 0).getDate();
+
+  const days: { day: number; isOverflow: boolean }[] = [];
+
+  // Önceki ay taşmaları
+  for (let i = startDow - 1; i >= 0; i--) {
+    days.push({ day: prevMonthDays - i, isOverflow: true });
+  }
+  // Mevcut ay günleri
+  for (let d = 1; d <= daysInMonth; d++) {
+    days.push({ day: d, isOverflow: false });
+  }
+  // Sonraki ay taşmaları
+  let nextDay = 1;
+  while (days.length % 7 !== 0) {
+    days.push({ day: nextDay++, isOverflow: true });
+  }
+
+  return days;
 }
 
-function getEventColor(type: CalendarEvent['type'], daysLeft: number): string {
-  if (daysLeft < 0) return theme.colors.error;
-  if (daysLeft <= 3) return theme.colors.warning;
-  if (type === 'rent') return theme.calendar.rentDay;
-  if (type === 'dues') return theme.calendar.duesDay;
-  return theme.calendar.reminderDay;
+function toDateKey(year: number, month: number, day: number): string {
+  const mm = String(month + 1).padStart(2, '0');
+  const dd = String(day).padStart(2, '0');
+  return `${year}-${mm}-${dd}`;
 }
 
-function getEventBg(type: CalendarEvent['type'], daysLeft: number): string {
-  if (daysLeft < 0) return theme.colors.errorLight;
-  if (daysLeft <= 3) return theme.colors.warningLight;
-  if (type === 'rent') return theme.calendar.rentDayLight;
-  if (type === 'dues') return theme.calendar.duesDayLight;
-  return theme.calendar.reminderDayLight;
+function buildMonthEvents(
+  properties: PropertyRow[],
+  year: number,
+  month: number,
+): CalendarEvent[] {
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const events: CalendarEvent[] = [];
+
+  for (const prop of properties) {
+    const propLabel = [prop.city, prop.district, prop.description]
+      .filter(Boolean)
+      .join(' – ')
+      .slice(0, 32) || prop.address || 'Mülk';
+
+    const tenantName = prop.tenant_user?.full_name ?? undefined;
+
+    if (prop.rent_day) {
+      const day = Math.min(prop.rent_day, daysInMonth);
+      events.push({
+        id: `rent-${prop.id}-${year}-${month}`,
+        type: 'rent',
+        date: new Date(year, month, day),
+        propertyName: propLabel,
+        tenantName,
+        amount: prop.monthly_rent ?? undefined,
+      });
+    }
+
+    if (prop.dues_day) {
+      const day = Math.min(prop.dues_day, daysInMonth);
+      events.push({
+        id: `dues-${prop.id}-${year}-${month}`,
+        type: 'dues',
+        date: new Date(year, month, day),
+        propertyName: propLabel,
+        tenantName,
+        amount: prop.dues_amount ?? undefined,
+      });
+    }
+
+    if (prop.contract_duration && prop.created_at) {
+      const endDate = new Date(prop.created_at);
+      endDate.setMonth(endDate.getMonth() + prop.contract_duration);
+      if (endDate.getFullYear() === year && endDate.getMonth() === month) {
+        events.push({
+          id: `renewal-${prop.id}`,
+          type: 'renewal',
+          date: endDate,
+          propertyName: propLabel,
+          tenantName,
+        });
+      }
+    }
+  }
+
+  events.sort((a, b) => a.date.getTime() - b.date.getTime());
+  return events;
 }
 
+function buildEventMap(
+  events: CalendarEvent[],
+): Record<string, CalendarEvent[]> {
+  const map: Record<string, CalendarEvent[]> = {};
+  for (const ev of events) {
+    const key = toDateKey(
+      ev.date.getFullYear(),
+      ev.date.getMonth(),
+      ev.date.getDate(),
+    );
+    if (!map[key]) map[key] = [];
+    map[key].push(ev);
+  }
+  return map;
+}
+
+// Hücre başına max 3 dot, type bazlı tekilleştirilmiş
+function getDotColors(eventsForDay: CalendarEvent[]): string[] {
+  const seen = new Set<EventType>();
+  const colors: string[] = [];
+  for (const ev of eventsForDay) {
+    if (!seen.has(ev.type)) {
+      seen.add(ev.type);
+      colors.push(DOT_COLORS[ev.type]);
+      if (colors.length === 3) break;
+    }
+  }
+  return colors;
+}
+
+function getStatusBadge(
+  eventDate: Date,
+): { label: string; color: string; bg: string } {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const evDay = new Date(eventDate);
+  evDay.setHours(0, 0, 0, 0);
+  const diff = Math.round((evDay.getTime() - today.getTime()) / 86400000);
+
+  if (diff < 0)  return { label: 'GECİKTİ',   color: theme.colors.error,   bg: theme.colors.errorLight };
+  if (diff === 0) return { label: 'BUGÜN',     color: theme.colors.primary, bg: theme.colors.primaryLight };
+  if (diff <= 7)  return { label: 'YAKLAŞIYOR', color: theme.colors.warning, bg: theme.colors.warningLight };
+  return            { label: 'PLANLI',      color: theme.colors.textMuted, bg: theme.colors.surface2 };
+}
+
+// ─── Component ───────────────────────────────────────────────────
 export default function CalendarWidget({ role, userId }: CalendarWidgetProps) {
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const today = new Date();
+  const [displayedMonth, setDisplayedMonth] = useState(today.getMonth());
+  const [displayedYear, setDisplayedYear] = useState(today.getFullYear());
+  const [rawProperties, setRawProperties] = useState<PropertyRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (userId) fetchEvents();
+    if (userId) fetchProperties();
   }, [userId, role]);
 
-  const fetchEvents = async () => {
+  const fetchProperties = async () => {
     try {
       let query = supabase
         .from('properties')
-        .select('id, description, address, rent_day, dues_day, contract_duration, created_at, monthly_rent, dues_amount')
+        .select(
+          'id, description, address, city, district, rent_day, dues_day, contract_duration, created_at, monthly_rent, dues_amount, tenant_user:users!tenant_id(full_name)',
+        )
         .eq('status', 'occupied');
 
-      if (role === 'landlord') {
-        query = query.eq('landlord_id', userId);
-      } else if (role === 'tenant') {
-        query = query.eq('tenant_id', userId);
-      }
+      if (role === 'landlord') query = query.eq('landlord_id', userId);
+      else if (role === 'tenant') query = query.eq('tenant_id', userId);
 
       const { data, error } = await query;
-      if (error || !data) return;
-
-      const newEvents: CalendarEvent[] = [];
-
-      for (const prop of data) {
-        const propName = (prop.description || prop.address || 'Mülk').slice(0, 25);
-
-        // Rent payment event
-        if (prop.rent_day) {
-          const daysLeft = getDaysLeft(prop.rent_day);
-          if (daysLeft <= 30) {
-            newEvents.push({
-              id: `rent-${prop.id}`,
-              type: 'rent',
-              label: tr.calendar.rent,
-              daysLeft,
-              date: new Date(),
-              propertyName: propName,
-              amount: prop.monthly_rent,
-            });
-          }
-        }
-
-        // Dues payment event
-        if (prop.dues_day) {
-          const daysLeft = getDaysLeft(prop.dues_day);
-          if (daysLeft <= 30) {
-            newEvents.push({
-              id: `dues-${prop.id}`,
-              type: 'dues',
-              label: tr.calendar.dues,
-              daysLeft,
-              date: new Date(),
-              propertyName: propName,
-              amount: prop.dues_amount,
-            });
-          }
-        }
-
-        // Contract renewal (if contract_duration exists)
-        if (prop.contract_duration && prop.created_at) {
-          const startDate = new Date(prop.created_at);
-          const endDate = new Date(startDate);
-          endDate.setMonth(endDate.getMonth() + prop.contract_duration);
-          const now = new Date();
-          const daysLeft = Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-          if (daysLeft >= 0 && daysLeft <= 30) {
-            newEvents.push({
-              id: `renewal-${prop.id}`,
-              type: 'renewal',
-              label: 'Sözleşme Bitiş',
-              daysLeft,
-              date: endDate,
-              propertyName: propName,
-            });
-          }
-        }
-      }
-
-      // Sort by daysLeft ascending
-      newEvents.sort((a, b) => a.daysLeft - b.daysLeft);
-      setEvents(newEvents.slice(0, 5)); // max 5 events
+      if (!error && data) setRawProperties(data as PropertyRow[]);
     } catch (err) {
       console.error('CalendarWidget fetch error:', err);
     } finally {
       setLoading(false);
     }
+  };
+
+  const calendarDays = useMemo(
+    () => generateCalendarDays(displayedYear, displayedMonth),
+    [displayedYear, displayedMonth],
+  );
+
+  const monthEvents = useMemo(
+    () => buildMonthEvents(rawProperties, displayedYear, displayedMonth),
+    [rawProperties, displayedYear, displayedMonth],
+  );
+
+  const eventMap = useMemo(() => buildEventMap(monthEvents), [monthEvents]);
+
+  const goToPrevMonth = () => {
+    if (displayedMonth === 0) { setDisplayedMonth(11); setDisplayedYear(y => y - 1); }
+    else setDisplayedMonth(m => m - 1);
+  };
+
+  const goToNextMonth = () => {
+    if (displayedMonth === 11) { setDisplayedMonth(0); setDisplayedYear(y => y + 1); }
+    else setDisplayedMonth(m => m + 1);
   };
 
   if (loading) {
@@ -146,49 +279,145 @@ export default function CalendarWidget({ role, userId }: CalendarWidgetProps) {
     );
   }
 
+  const todayDay   = today.getDate();
+  const todayMonth = today.getMonth();
+  const todayYear  = today.getFullYear();
+
   return (
     <View style={s.container}>
-      {/* Header */}
+
+      {/* ── HEADER: Sol başlık | Sağ ay navigasyonu ── */}
       <View style={s.header}>
         <View style={s.headerLeft}>
-          <MaterialIcons name="event" size={18} color={theme.colors.primary} />
-          <Text style={s.title}>{tr.calendar.upcoming}</Text>
+          <Text style={s.headerTitle}>Takvim</Text>
+          <Text style={s.headerSubtitle}>Yaklaşan ödeme ve sözleşme tarihleri</Text>
         </View>
-        <Text style={s.subtitle}>{tr.calendar.countdown}</Text>
+        <View style={s.headerRight}>
+          <TouchableOpacity onPress={goToPrevMonth} hitSlop={8} style={s.navBtn}>
+            <MaterialIcons name="chevron-left" size={20} color={theme.colors.textMuted} />
+          </TouchableOpacity>
+          <View style={s.monthYearBox}>
+            <Text style={s.monthText}>{MONTH_NAMES_TR[displayedMonth]}</Text>
+            <Text style={s.yearText}>{displayedYear}</Text>
+          </View>
+          <TouchableOpacity onPress={goToNextMonth} hitSlop={8} style={s.navBtn}>
+            <MaterialIcons name="chevron-right" size={20} color={theme.colors.textMuted} />
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {/* Events */}
-      {events.length === 0 ? (
+      {/* ── GÜN ADLARI ── */}
+      <View style={s.dayNamesRow}>
+        {DAY_NAMES_TR.map(name => (
+          <Text key={name} style={s.dayName}>{name}</Text>
+        ))}
+      </View>
+
+      {/* ── TAKVİM GRİD ── */}
+      <View style={s.calendarGrid}>
+        {calendarDays.map((cell, idx) => {
+          const { day, isOverflow } = cell;
+
+          // Overflow hücreler: gri gün numarası, dot yok
+          if (isOverflow) {
+            return (
+              <View key={`ov-${idx}`} style={s.dayCell}>
+                <Text style={s.overflowDayText}>{day}</Text>
+              </View>
+            );
+          }
+
+          const isToday =
+            day === todayDay &&
+            displayedMonth === todayMonth &&
+            displayedYear === todayYear;
+
+          const dateKey     = toDateKey(displayedYear, displayedMonth, day);
+          const eventsForDay = eventMap[dateKey] ?? [];
+          const dotColors   = getDotColors(eventsForDay);
+
+          return (
+            <View key={dateKey} style={[s.dayCell, isToday && s.todayCell]}>
+              <Text style={[s.dayText, isToday && s.todayText]}>{day}</Text>
+              {dotColors.length > 0 && (
+                <View style={s.dotRow}>
+                  {dotColors.map((color, di) => (
+                    <View key={di} style={[s.eventDot, { backgroundColor: color }]} />
+                  ))}
+                </View>
+              )}
+            </View>
+          );
+        })}
+      </View>
+
+      {/* ── LEGEND ── */}
+      <View style={s.legend}>
+        {LEGEND_ITEMS.map(item => (
+          <View key={item.label} style={s.legendItem}>
+            <View style={[s.legendDot, { backgroundColor: item.color }]} />
+            <Text style={s.legendLabel}>{item.label}</Text>
+          </View>
+        ))}
+      </View>
+
+      {/* ── YAKLAŞAN İŞLEMLER ── */}
+      <View style={s.sectionHeader}>
+        <Text style={s.sectionTitle}>Yaklaşan İşlemler</Text>
+        <TouchableOpacity onPress={() => router.push(`/${role}/calendar` as any)}>
+          <Text style={s.seeAllBtn}>Tümünü Gör</Text>
+        </TouchableOpacity>
+      </View>
+
+      {monthEvents.length === 0 ? (
         <View style={s.empty}>
-          <MaterialIcons name="event-available" size={32} color={theme.colors.textMuted} />
-          <Text style={s.emptyText}>{tr.calendar.noEvents}</Text>
+          <Text style={s.emptyText}>Bu ay planlanmış işlem yok</Text>
         </View>
       ) : (
         <View style={s.eventList}>
-          {events.map((event) => {
-            const color = getEventColor(event.type, event.daysLeft);
-            const bg = getEventBg(event.type, event.daysLeft);
+          {monthEvents.map(event => {
+            const badge = getStatusBadge(event.date);
+            const dateLabel = `${event.date.getDate()} ${MONTH_NAMES_TR[event.date.getMonth()]} ${event.date.getFullYear()}`;
             return (
-              <View key={event.id} style={s.eventItem}>
-                {/* Left dot */}
-                <View style={[s.dot, { backgroundColor: color }]} />
-                {/* Content */}
-                <View style={s.eventContent}>
-                  <Text style={s.eventLabel} numberOfLines={1}>
-                    {event.label}
-                    {event.amount ? ` — ₺${event.amount.toLocaleString('tr-TR')}` : ''}
-                  </Text>
-                  <Text style={s.eventProperty} numberOfLines={1}>{event.propertyName}</Text>
+              <View key={event.id} style={s.eventCard}>
+                {/* İkon kutusu */}
+                <View style={[s.eventIconBox, { backgroundColor: EVENT_BG[event.type] }]}>
+                  <MaterialIcons
+                    name={EVENT_ICON[event.type]}
+                    size={20}
+                    color={DOT_COLORS[event.type]}
+                  />
                 </View>
-                {/* Days badge */}
-                <View style={[s.daysBadge, { backgroundColor: bg }]}>
-                  <Text style={[s.daysText, { color }]}>
-                    {event.daysLeft < 0
-                      ? `${Math.abs(event.daysLeft)} ${tr.calendar.daysOverdue}`
-                      : event.daysLeft === 0
-                        ? tr.calendar.today
-                        : `${event.daysLeft} ${tr.calendar.daysLeft}`}
+
+                {/* İçerik */}
+                <View style={s.eventCardBody}>
+                  <View style={s.eventCardTop}>
+                    <Text style={s.eventCardTitle} numberOfLines={1}>
+                      {EVENT_TITLE[event.type]}
+                    </Text>
+                    <View style={[s.statusBadge, { backgroundColor: badge.bg }]}>
+                      <Text style={[s.statusBadgeText, { color: badge.color }]}>
+                        {badge.label}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={s.eventCardSub} numberOfLines={1}>
+                    {event.propertyName}
                   </Text>
+
+                  <View style={s.eventCardFooter}>
+                    {event.tenantName && role !== 'tenant' && (
+                      <View style={s.footerItem}>
+                        <MaterialIcons name="person" size={11} color={theme.colors.textMuted} />
+                        <Text style={s.footerText}>{event.tenantName}</Text>
+                      </View>
+                    )}
+                    <View style={s.footerItem}>
+                      <MaterialIcons name="calendar-today" size={11} color={theme.colors.textMuted} />
+                      <Text style={s.footerText}>{dateLabel}</Text>
+                    </View>
+                  </View>
                 </View>
               </View>
             );
@@ -199,6 +428,7 @@ export default function CalendarWidget({ role, userId }: CalendarWidgetProps) {
   );
 }
 
+// ─── Styles ──────────────────────────────────────────────────────
 const s = StyleSheet.create({
   container: {
     marginHorizontal: theme.spacing.lg,
@@ -210,73 +440,227 @@ const s = StyleSheet.create({
     padding: theme.spacing.lg,
     ...theme.shadows.md,
   },
+
+  // Header
   header: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    alignItems: 'center',
     marginBottom: theme.spacing.md,
   },
   headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
+    flex: 1,
+    gap: 2,
   },
-  title: {
-    fontSize: theme.fontSize.base,
+  headerTitle: {
+    fontSize: theme.fontSize.lg,
     fontWeight: theme.fontWeight.bold,
     color: theme.colors.textPrimary,
   },
-  subtitle: {
+  headerSubtitle: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+    maxWidth: 160,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  navBtn: {
+    padding: 2,
+  },
+  monthYearBox: {
+    alignItems: 'center',
+    minWidth: 44,
+  },
+  monthText: {
+    fontSize: theme.fontSize.sm,
+    fontWeight: theme.fontWeight.bold,
+    color: theme.colors.textPrimary,
+  },
+  yearText: {
     fontSize: theme.fontSize.xs,
     color: theme.colors.textMuted,
     fontWeight: theme.fontWeight.medium,
   },
+
+  // Gün adları
+  dayNamesRow: {
+    flexDirection: 'row',
+    marginBottom: 4,
+  },
+  dayName: {
+    width: '14.285%',
+    textAlign: 'center',
+    fontSize: 10,
+    color: theme.colors.textMuted,
+    fontWeight: theme.fontWeight.medium,
+  },
+
+  // Takvim grid
+  calendarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginBottom: theme.spacing.sm,
+  },
+  dayCell: {
+    width: '14.285%',
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  todayCell: {
+    backgroundColor: '#14181e',
+    borderRadius: 999,
+  },
+  dayText: {
+    fontSize: 12,
+    color: theme.colors.textPrimary,
+    fontWeight: theme.fontWeight.medium,
+  },
+  todayText: {
+    color: '#FFFCF8',
+    fontWeight: theme.fontWeight.bold,
+  },
+  overflowDayText: {
+    fontSize: 12,
+    color: theme.colors.border,
+    fontWeight: theme.fontWeight.regular,
+  },
+  dotRow: {
+    flexDirection: 'row',
+    gap: 2,
+    marginTop: 1,
+  },
+  eventDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+  },
+
+  // Legend
+  legend: {
+    flexDirection: 'row',
+    gap: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+    paddingTop: theme.spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    paddingBottom: theme.spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  legendDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  legendLabel: {
+    fontSize: 11,
+    color: theme.colors.textMuted,
+    fontWeight: theme.fontWeight.medium,
+  },
+
+  // Yaklaşan İşlemler başlığı
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: theme.spacing.sm,
+  },
+  sectionTitle: {
+    fontSize: theme.fontSize.sm,
+    fontWeight: theme.fontWeight.bold,
+    color: theme.colors.textPrimary,
+  },
+  seeAllBtn: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.primary,
+    fontWeight: theme.fontWeight.semibold,
+  },
+
+  // Boş durum
   empty: {
     alignItems: 'center',
-    paddingVertical: theme.spacing.lg,
-    gap: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm,
   },
   emptyText: {
     fontSize: theme.fontSize.sm,
     color: theme.colors.textMuted,
     fontStyle: 'italic',
   },
+
+  // Etkinlik kartları
   eventList: {
     gap: theme.spacing.sm,
   },
-  eventItem: {
+  eventCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.md,
+    padding: theme.spacing.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  eventIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: theme.borderRadius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  eventCardBody: {
+    flex: 1,
+    gap: 2,
+  },
+  eventCardTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing.sm,
-    paddingVertical: theme.spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    justifyContent: 'space-between',
+    gap: theme.spacing.xs,
   },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  eventContent: {
+  eventCardTitle: {
+    fontSize: theme.fontSize.sm,
+    fontWeight: theme.fontWeight.bold,
+    color: theme.colors.textPrimary,
     flex: 1,
   },
-  eventLabel: {
-    fontSize: theme.fontSize.sm,
-    fontWeight: theme.fontWeight.semibold,
-    color: theme.colors.textPrimary,
-  },
-  eventProperty: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-  },
-  daysBadge: {
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 3,
+  statusBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     borderRadius: theme.borderRadius.sm,
   },
-  daysText: {
-    fontSize: theme.fontSize.xs,
+  statusBadgeText: {
+    fontSize: 9,
     fontWeight: theme.fontWeight.bold,
+    letterSpacing: 0.3,
+  },
+  eventCardSub: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.textMuted,
+  },
+  eventCardFooter: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
+    marginTop: 2,
+  },
+  footerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  footerText: {
+    fontSize: 10,
+    color: theme.colors.textMuted,
   },
 });

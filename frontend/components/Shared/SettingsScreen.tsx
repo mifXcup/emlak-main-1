@@ -14,7 +14,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../app/theme';
 import { tr } from '../../app/translations';
-import { useUserData } from '../../hooks/useUserData';
+import { useUserData, signOut } from '../../hooks/useUserData';
 
 // ─── Rol etiketleri ───────────────────────────────────────────────────────────
 const ROLE_LABELS: Record<string, string> = {
@@ -63,6 +63,7 @@ export default function SettingsScreen() {
         text: tr.auth.logout,
         style: 'destructive',
         onPress: async () => {
+          await signOut();
           await AsyncStorage.clear();
           router.replace('/');
         },
@@ -91,7 +92,7 @@ export default function SettingsScreen() {
             </Text>
           </View>
           <Text style={styles.fullName}>{userData?.full_name || '—'}</Text>
-          <Text style={styles.username}>@{userData?.username || '—'}</Text>
+          <Text style={styles.username}>{userData?.email || '—'}</Text>
           <View style={styles.roleBadge}>
             <Text style={styles.roleText}>{ROLE_LABELS[role] ?? role}</Text>
           </View>
@@ -101,7 +102,7 @@ export default function SettingsScreen() {
         <View style={styles.infoSection}>
           {[
             { label: 'Ad Soyad', value: userData?.full_name },
-            { label: 'Kullanıcı Adı', value: userData?.username },
+            { label: 'E-posta', value: userData?.email },
             { label: 'Rol', value: ROLE_LABELS[role] ?? role },
           ].map((row, idx, arr) => (
             <View

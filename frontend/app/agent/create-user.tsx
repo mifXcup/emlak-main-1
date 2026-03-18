@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView,
   ActivityIndicator, Alert, KeyboardAvoidingView, Platform, StatusBar
@@ -12,20 +12,7 @@ import { tr } from '../translations';
 import { supabase } from '../../services/supabase';
 import { StepIndicator } from '../../components/Shared/StepIndicator';
 
-// Türkçe karakter sadeleştirme
-const turkishToAscii = (str: string) =>
-  str.replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o')
-    .replace(/ş/g, 's').replace(/ü/g, 'u').replace(/Ç/g, 'C').replace(/Ğ/g, 'G')
-    .replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ş/g, 'S').replace(/Ü/g, 'U');
-
-const createUsername = (fullName: string) => {
-  const parts = fullName.trim().toLowerCase().split(/\s+/);
-  const base = parts.length >= 2
-    ? turkishToAscii(parts[0].slice(0, 3) + parts[parts.length - 1].slice(0, 3))
-    : turkishToAscii(parts[0].slice(0, 6));
-  const suffix = Math.floor(100000 + Math.random() * 900000);
-  return base + suffix;
-};
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'http://localhost:8000';
 
 export default function CreateUserScreen() {
   const params = useLocalSearchParams();
@@ -37,31 +24,13 @@ export default function CreateUserScreen() {
   const [showSuccess, setShowSuccess] = useState(false);
   
   const [fullName, setFullName] = useState('');
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [focused, setFocused] = useState<string | null>(null);
 
   const getTitle = () => userType === 'landlord' ? tr.users.addLandlord : tr.users.addTenant;
   const getUserTypeLabel = () => userType === 'landlord' ? tr.users.landlord : tr.users.tenant;
-
-  // Ad soyad değiştikçe otomatik kullanıcı adı üret
-  useEffect(() => {
-    if (fullName.trim().length >= 3) {
-      setUsername(createUsername(fullName));
-    } else {
-      setUsername('');
-    }
-  }, [fullName]);
-
-  const regenerateUsername = () => {
-    if (!fullName.trim()) {
-      Alert.alert(tr.common.error, tr.users.fullNamePlaceholder);
-      return;
-    }
-    const newUsername = createUsername(fullName);
-    setUsername(newUsername);
-  };
 
   const handleNext = () => {
     if (step === 1) {
@@ -82,42 +51,43 @@ export default function CreateUserScreen() {
   };
 
   const handleCreate = async () => {
-    if (!fullName.trim() || !username.trim() || !password.trim()) {
+    if (!fullName.trim() || !email.trim() || !password.trim()) {
       Alert.alert(tr.common.error, tr.users.fillAllFields);
       return;
     }
 
     setLoading(true);
     try {
-      // Kullanıcı adı benzersizlik kontrolü
-      const { data: existing } = await supabase.from('users').select('id').eq('username', username).single();
-
-      if (existing) {
-        Alert.alert(tr.common.error, tr.users.usernameExists);
-        regenerateUsername();
-        setLoading(false);
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        Alert.alert(tr.common.error, tr.errors.sessionNotFound);
         return;
       }
 
-      // Kullanıcı oluştur
-      const { error } = await supabase.from('users').insert({
-        username,
-        password: password.trim(),
-        role: userType,
-        full_name: fullName.trim(),
-        phone: phone.trim() || null,
-        active: true,
-      }).select('id').single();
+      const response = await fetch(`${BACKEND_URL}/api/users/create`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password: password.trim(),
+          role: userType,
+          full_name: fullName.trim(),
+          phone: phone.trim() || null,
+        }),
+      });
 
-      if (error) {
-        Alert.alert(tr.common.error, tr.errors.loadFailed + ': ' + error.message);
-        return;
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || tr.errors.loadFailed);
       }
 
       setShowSuccess(true);
     } catch (error: any) {
       console.error('Create user error:', error);
-      Alert.alert(tr.common.error, tr.errors.loadFailed);
+      Alert.alert(tr.common.error, error.message || tr.errors.loadFailed);
     } finally {
       setLoading(false);
     }
@@ -143,8 +113,8 @@ export default function CreateUserScreen() {
                 <Text style={styles.successRowValue}>{fullName}</Text>
               </View>
               <View style={styles.successRow}>
-                <Text style={styles.successRowLabel}>{tr.auth.username}</Text>
-                <Text style={[styles.successRowValue, styles.monoText]}>{username}</Text>
+                <Text style={styles.successRowLabel}>{tr.auth.email}</Text>
+                <Text style={[styles.successRowValue, styles.monoText]}>{email}</Text>
               </View>
               <View style={styles.successRow}>
                 <Text style={styles.successRowLabel}>{tr.auth.password}</Text>
@@ -221,19 +191,23 @@ export default function CreateUserScreen() {
       style={styles.form}
     >
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>{tr.users.usernameAuto}</Text>
-        <View style={styles.usernameRow}>
-          <View style={styles.generatedField}>
-            <Ionicons name="at-outline" size={18} color={theme.colors.textMuted} />
-            <Text style={styles.generatedText}>
-              {username || tr.users.usernameHint}
-            </Text>
+        <Text style={styles.label}>{tr.auth.email} *</Text>
+        <View style={[styles.inputContainer, focused === 'email' && styles.inputFocused]}>
+          <View style={styles.inputWithIcon}>
+            <Ionicons name="mail-outline" size={18} color={theme.colors.textMuted} style={styles.inputIcon} />
+            <TextInput
+              style={styles.input}
+              placeholder={tr.auth.emailPlaceholder}
+              placeholderTextColor={theme.colors.textMuted}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              onFocus={() => setFocused('email')}
+              onBlur={() => setFocused(null)}
+            />
           </View>
-          <TouchableOpacity style={styles.generateButton} onPress={regenerateUsername}>
-            <Ionicons name="refresh" size={20} color={theme.colors.textInverse} />
-          </TouchableOpacity>
         </View>
-        <Text style={styles.fieldHint}>{tr.users.regenerateHint}</Text>
       </View>
 
       <View style={styles.inputGroup}>
@@ -320,20 +294,8 @@ const styles = StyleSheet.create({
   inputFocused: { borderColor: theme.colors.primary, borderWidth: 1.5 },
   input: { paddingVertical: 14, fontSize: 16, color: theme.colors.textPrimary },
 
-  usernameRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  generatedField: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: theme.colors.surface2, borderRadius: theme.borderRadius.md,
-    paddingHorizontal: 16, paddingVertical: 14,
-  },
-  generatedText: {
-    fontSize: 15, color: theme.colors.textSecondary,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-  },
-  generateButton: {
-    backgroundColor: theme.colors.primary, borderRadius: theme.borderRadius.md,
-    width: 50, height: 50, justifyContent: 'center', alignItems: 'center',
-  },
+  inputWithIcon: { flexDirection: 'row', alignItems: 'center' },
+  inputIcon: { marginRight: 8 },
   fieldHint: { fontSize: 12, color: theme.colors.textMuted, marginTop: 6 },
 
   actionButton: {

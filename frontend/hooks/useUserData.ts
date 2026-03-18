@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from '../services/supabase';
 
 export interface UserData {
-  id: string;
+  id: string;       // public.users UUID
+  auth_id: string;  // auth.users UUID
+  email: string;
   full_name: string;
-  username: string;
   role: 'agent' | 'landlord' | 'tenant';
   [key: string]: any;
 }
@@ -19,6 +21,15 @@ export function useUserData() {
 
   const load = useCallback(async () => {
     try {
+      // Supabase session geçerli mi kontrol et
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        await AsyncStorage.removeItem('user_data');
+        setUserData(null);
+        setLoading(false);
+        return;
+      }
+
       const str = await AsyncStorage.getItem('user_data');
       setUserData(str ? JSON.parse(str) : null);
     } catch {
@@ -46,4 +57,12 @@ export async function getUserData(): Promise<UserData | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * Supabase oturumunu kapatır ve yerel kullanıcı verisini temizler.
+ */
+export async function signOut(): Promise<void> {
+  await supabase.auth.signOut();
+  await AsyncStorage.removeItem('user_data');
 }

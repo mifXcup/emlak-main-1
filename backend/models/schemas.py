@@ -25,7 +25,7 @@ class MaintenanceStatus(str):
 
 # Request/Response Models
 class LoginRequest(BaseModel):
-    username: str
+    email: str
     password: str
 
 class LoginResponse(BaseModel):
@@ -33,15 +33,12 @@ class LoginResponse(BaseModel):
     user: dict
 
 class CreateUserRequest(BaseModel):
-    username: str
+    email: str
     password: str
     role: Literal["agent", "landlord", "tenant"]
     full_name: str
     phone: Optional[str] = None
     property_id: Optional[str] = None  # For tenants
-
-class GenerateUsernameRequest(BaseModel):
-    full_name: str
 
 class CreatePropertyRequest(BaseModel):
     address: str
@@ -61,8 +58,7 @@ class UploadReceiptRequest(BaseModel):
     receipt_type: Literal["rent", "dues", "other"]
     amount: float
     month: str  # Format: YYYY-MM
-    document_base64: str  # Base64 encoded image or PDF
-    document_type: str  # image/jpeg, image/png, application/pdf
+    document_url: str  # Supabase Storage URL
     notes: Optional[str] = None
 
 class UpdateReceiptStatusRequest(BaseModel):
@@ -73,7 +69,7 @@ class CreateMaintenanceRequest(BaseModel):
     property_id: str
     title: str
     description: str
-    photos: List[str]  # Base64 encoded images
+    photo_urls: List[str]  # Supabase Storage URLs
     priority: Literal["low", "medium", "high"] = "medium"
 
 class UpdateMaintenanceStatusRequest(BaseModel):

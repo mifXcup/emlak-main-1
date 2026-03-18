@@ -30,10 +30,10 @@ import { supabase } from '../services/supabase';
 const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 
 export default function LoginScreen() {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [focused, setFocused] = useState<'username' | 'password' | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [focused, setFocused] = useState<'email' | 'password' | null>(null);
 
   // ANIMATION VALUES
   const shakeOffset = useSharedValue(0);
@@ -77,8 +77,9 @@ export default function LoginScreen() {
   };
 
   const handleLogin = async () => {
-    if (!username.trim() || !password.trim()) {
+    if (!email.trim() || !password.trim()) {
       triggerShake();
+      Alert.alert(tr.auth.loginFailed, tr.auth.enterBoth);
       return;
     }
 
@@ -87,35 +88,50 @@ export default function LoginScreen() {
       withSpring(1)
     );
 
-    setLoginLoading(true);
-
+    setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('username', username.trim())
-        .single();
+      // 1. Supabase Auth ile giriş
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password: password.trim(),
+      });
 
-      if (error || !data || data.password !== password.trim()) {
+      if (error || !data.user) {
         triggerShake();
         Alert.alert(tr.auth.loginFailed, tr.auth.invalidCredentials);
-      } else {
-        const userData = {
-          id: data.id,
-          username: data.username,
-          role: data.role,
-          full_name: data.full_name,
-        };
-        await AsyncStorage.setItem('user_data', JSON.stringify(userData));
-        await AsyncStorage.setItem('auth_token', 'sb_' + data.id);
-        navigateBasedOnRole(data.role);
+        return;
       }
+
+      // 2. public.users'dan profil çek (auth_id ile)
+      const { data: profile, error: profileError } = await supabase
+        .from('users')
+        .select('id, email, role, full_name, phone, auth_id')
+        .eq('auth_id', data.user.id)
+        .single();
+
+      if (profileError || !profile) {
+        triggerShake();
+        Alert.alert(tr.auth.loginFailed, tr.auth.invalidCredentials);
+        return;
+      }
+
+      // 3. Kullanıcı verisini sakla
+      const userData = {
+        id: profile.id,
+        auth_id: data.user.id,
+        email: profile.email,
+        role: profile.role,
+        full_name: profile.full_name,
+      };
+      await AsyncStorage.setItem('user_data', JSON.stringify(userData));
+
+      // 4. Role göre yönlendir
+      navigateBasedOnRole(profile.role);
     } catch (err) {
-      console.error('Login error:', err);
       triggerShake();
-      Alert.alert(tr.common.error, 'Bağlantı hatası oluştu.');
+      Alert.alert(tr.auth.loginFailed, tr.auth.invalidCredentials);
     } finally {
-      setLoginLoading(false);
+      setLoading(false);
     }
   };
 
@@ -154,23 +170,24 @@ export default function LoginScreen() {
 
           {/* Form */}
           <Animated.View style={shakeStyle}>
-            <View style={[styles.inputContainer, focused === 'username' && styles.inputFocused]}>
+            <View style={[styles.inputContainer, focused === 'email' && styles.inputFocused]}>
               <Ionicons
-                name="person-outline"
+                name="mail-outline"
                 size={20}
-                color={focused === 'username' ? theme.colors.primary : theme.colors.textMuted}
+                color={focused === 'email' ? theme.colors.primary : theme.colors.textMuted}
               />
               <TextInput
                 style={styles.input}
-                placeholder="Kullanıcı Adı"
+                placeholder={tr.auth.username}
                 placeholderTextColor={theme.colors.textMuted}
-                value={username}
-                onChangeText={setUsername}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
-                onFocus={() => setFocused('username')}
+                onFocus={() => setFocused('email')}
                 onBlur={() => setFocused(null)}
-                accessibilityLabel="Kullanıcı adı giriş alanı"
+                accessibilityLabel="E-posta giriş alanı"
               />
             </View>
 
@@ -198,14 +215,14 @@ export default function LoginScreen() {
           {/* Submit */}
           <Animated.View style={buttonAnimatedStyle}>
             <AnimatedTouchableOpacity
-              style={[styles.submitButton, loginLoading && styles.submitButtonDisabled]}
+              style={[styles.submitButton, loading && styles.submitButtonDisabled]}
               onPress={handleLogin}
-              disabled={loginLoading}
+              disabled={loading}
               activeOpacity={0.85}
               accessibilityLabel="Giriş yap"
               accessibilityRole="button"
             >
-              {loginLoading ? (
+              {loading ? (
                 <ActivityIndicator color={theme.colors.textInverse} />
               ) : (
                 <Text style={styles.submitText}>Giriş Yap</Text>

@@ -1,69 +1,82 @@
 from fastapi import APIRouter, Depends
-from backend.core.database import db
+from backend.core.database import supabase
 from backend.core.security import get_current_user
-from bson import ObjectId
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 @router.get("/stats")
-async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
+def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
     stats = {}
-    
+    uid = current_user["id"]
+
     if current_user["role"] == "agent":
-        properties = await db.properties.count_documents({"agent_id": current_user["_id"]})
-        occupied = await db.properties.count_documents({"agent_id": current_user["_id"], "status": "occupied"})
-        pending_receipts = await db.receipts.count_documents({"status": "pending"})
-        pending_maintenance = await db.maintenance_requests.count_documents({"status": "pending"})
-        
+        total = supabase.table('properties').select('id', count='exact').eq('agent_id', uid).execute()
+        occupied = supabase.table('properties').select('id', count='exact').eq('agent_id', uid).eq('status', 'occupied').execute()
+
+        # Agent'in mulklerine ait makbuz ve bakim sayilari
+        props = supabase.table('properties').select('id').eq('agent_id', uid).execute()
+        prop_ids = [p['id'] for p in props.data]
+
+        pending_receipts = 0
+        pending_maintenance = 0
+        if prop_ids:
+            pr = supabase.table('receipts').select('id', count='exact').in_('property_id', prop_ids).eq('status', 'pending').execute()
+            pending_receipts = pr.count or 0
+            pm = supabase.table('maintenance_requests').select('id', count='exact').in_('property_id', prop_ids).eq('status', 'pending').execute()
+            pending_maintenance = pm.count or 0
+
+        total_count = total.count or 0
+        occupied_count = occupied.count or 0
         stats = {
-            "total_properties": properties,
-            "occupied_properties": occupied,
-            "vacant_properties": properties - occupied,
+            "total_properties": total_count,
+            "occupied_properties": occupied_count,
+            "vacant_properties": total_count - occupied_count,
             "pending_receipts": pending_receipts,
             "pending_maintenance": pending_maintenance
         }
-    
+
     elif current_user["role"] == "landlord":
-        properties = await db.properties.find({"landlord_id": current_user["_id"]}).to_list(100)
-        property_ids = [str(prop["_id"]) for prop in properties]
-        
+        props = supabase.table('properties').select('id, status').eq('landlord_id', uid).execute()
+        properties = props.data
+        prop_ids = [p['id'] for p in properties]
+
         total_properties = len(properties)
-        occupied = len([p for p in properties if p["status"] == "occupied"])
-        
-        approved_receipts = await db.receipts.count_documents({
-            "property_id": {"$in": property_ids},
-            "status": "approved"
-        })
-        
-        pending_receipts = await db.receipts.count_documents({
-            "property_id": {"$in": property_ids},
-            "status": "pending"
-        })
-        
+        occupied = len([p for p in properties if p['status'] == 'occupied'])
+
+        approved_receipts = 0
+        pending_receipts = 0
+        if prop_ids:
+            ar = supabase.table('receipts').select('id', count='exact').in_('property_id', prop_ids).eq('status', 'approved').execute()
+            approved_receipts = ar.count or 0
+            pr = supabase.table('receipts').select('id', count='exact').in_('property_id', prop_ids).eq('status', 'pending').execute()
+            pending_receipts = pr.count or 0
+
         stats = {
             "total_properties": total_properties,
             "occupied_properties": occupied,
             "approved_receipts": approved_receipts,
             "pending_receipts": pending_receipts
         }
-    
+
     elif current_user["role"] == "tenant":
-        property_doc = await db.properties.find_one({"tenant_id": current_user["_id"]})
-        if property_doc:
-            property_id = str(property_doc["_id"])
-            total_receipts = await db.receipts.count_documents({"property_id": property_id})
-            approved_receipts = await db.receipts.count_documents({"property_id": property_id, "status": "approved"})
-            pending_receipts = await db.receipts.count_documents({"property_id": property_id, "status": "pending"})
-            maintenance_requests = await db.maintenance_requests.count_documents({"property_id": property_id})
-            
+        prop = supabase.table('properties').select('id, monthly_rent').eq('tenant_id', uid).limit(1).execute()
+        if prop.data:
+            property_id = prop.data[0]['id']
+            monthly_rent = prop.data[0].get('monthly_rent', 0)
+
+            tr = supabase.table('receipts').select('id', count='exact').eq('property_id', property_id).execute()
+            ar = supabase.table('receipts').select('id', count='exact').eq('property_id', property_id).eq('status', 'approved').execute()
+            pr = supabase.table('receipts').select('id', count='exact').eq('property_id', property_id).eq('status', 'pending').execute()
+            mr = supabase.table('maintenance_requests').select('id', count='exact').eq('property_id', property_id).execute()
+
             stats = {
-                "total_receipts": total_receipts,
-                "approved_receipts": approved_receipts,
-                "pending_receipts": pending_receipts,
-                "maintenance_requests": maintenance_requests,
-                "monthly_rent": property_doc.get("monthly_rent", 0)
+                "total_receipts": tr.count or 0,
+                "approved_receipts": ar.count or 0,
+                "pending_receipts": pr.count or 0,
+                "maintenance_requests": mr.count or 0,
+                "monthly_rent": monthly_rent
             }
         else:
             stats = {"message": "No property assigned"}
-    
+
     return stats
