@@ -161,6 +161,22 @@ const BANNER_SUB: Record<string, string> = {
 - Props API değişmedi: `<CalendarWidget role="..." userId="..." />`
 - `DashboardScreen.tsx` üzerinden 3 rol otomatik etkilendi
 
+### Phase 5 — Backend Railway Deploy + Düzeltmeler (Tamamlandı)
+
+| Dosya | Ne Yapıldı |
+|-------|-----------|
+| `backend/requirements.txt` | Gereksiz 120+ paket temizlendi → 6 temel paket; Python 3.13 uyumlu versiyonlar |
+| `backend/core/security.py` | `_auth_client` anon key → service_role key (auth.get_user için) |
+| `backend/main.py` + tüm route'lar | `from backend.xxx` → `from xxx` (Railway root dir uyumu) |
+| `frontend/.env` | `EXPO_PUBLIC_BACKEND_URL` → `https://emlak-main-1-production.up.railway.app` |
+
+**Backend:** Railway'de deploy edildi → `https://emlak-main-1-production.up.railway.app`
+- Root Directory: `backend/`
+- Environment Variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+- Artık yerel IP gerekmez, her yerden erişilebilir
+
+---
+
 ### Phase 4 — Davet Sistemi (Tamamlandı)
 
 **Sistem:** Emlakçı artık şifre girmez. Supabase davet e-postası gönderir, kullanıcı kendi şifresini belirler.
