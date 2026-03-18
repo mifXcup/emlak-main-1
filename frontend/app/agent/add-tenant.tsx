@@ -12,6 +12,8 @@ import { tr } from '../translations';
 import { supabase } from '../../services/supabase';
 import { StepIndicator } from '../../components/Shared/StepIndicator';
 
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'http://localhost:8000';
+
 const STEP_LABELS = [
   tr.tenantWizard.step1Title,
   tr.tenantWizard.step2Title,
@@ -26,20 +28,6 @@ const CONTRACT_DURATIONS = [
   { value: 36, label: '3 yıl' },
 ];
 
-// Türkçe karakter sadeleştirme
-const turkishToAscii = (str: string) =>
-  str.replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o')
-     .replace(/ş/g, 's').replace(/ü/g, 'u').replace(/Ç/g, 'C').replace(/Ğ/g, 'G')
-     .replace(/İ/g, 'I').replace(/Ö/g, 'O').replace(/Ş/g, 'S').replace(/Ü/g, 'U');
-
-const generateUsername = (fullName: string) => {
-  const parts = fullName.trim().toLowerCase().split(/\s+/);
-  const base = parts.length >= 2
-    ? turkishToAscii(parts[0].slice(0, 3) + parts[parts.length - 1].slice(0, 3))
-    : turkishToAscii(parts[0].slice(0, 6));
-  const suffix = Math.floor(100000 + Math.random() * 900000);
-  return base + suffix;
-};
 
 export default function AddTenantWizard() {
   const { propertyId } = useLocalSearchParams<{ propertyId: string }>();
@@ -52,9 +40,6 @@ export default function AddTenantWizard() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [generatedUsername, setGeneratedUsername] = useState('');
-  const [finalUsername, setFinalUsername] = useState('');
-  const [password, setPassword] = useState('');
 
   // Step 2 — Contract
   const [contractDuration, setContractDuration] = useState(12);
@@ -74,12 +59,6 @@ export default function AddTenantWizard() {
     if (propertyId) loadProperty();
   }, [propertyId]);
 
-  useEffect(() => {
-    if (fullName.trim().length >= 3) {
-      setGeneratedUsername(generateUsername(fullName));
-    }
-  }, [fullName]);
-
   const loadProperty = async () => {
     const { data } = await supabase.from('properties').select('*').eq('id', propertyId).single();
     if (data) {
@@ -95,7 +74,7 @@ export default function AddTenantWizard() {
   const handleNext = () => {
     if (step === 1) {
       if (!fullName.trim()) { Alert.alert(tr.common.warning, tr.tenantWizard.nameRequired); return; }
-      if (!password.trim() || password.trim().length < 4) { Alert.alert(tr.common.warning, tr.tenantWizard.passwordMinLength); return; }
+      if (!email.trim()) { Alert.alert(tr.common.warning, 'E-posta adresi zorunludur. Davet bağlantısı bu adrese gönderilecek.'); return; }
       setStep(2);
     } else if (step === 2) {
       if (!monthlyRent.trim() || !rentDay.trim()) { Alert.alert(tr.common.warning, tr.tenantWizard.rentRequired); return; }
@@ -116,39 +95,44 @@ export default function AddTenantWizard() {
   const handleComplete = async () => {
     setLoading(true);
     try {
-      // 1. Username uniqueness check
-      const { data: existing } = await supabase.from('users').select('id').eq('username', generatedUsername).single();
-      let finalUsername = generatedUsername;
-      if (existing) {
-        finalUsername = generateUsername(fullName);
-      }
-
-      // 2. Create tenant
-      const { data: newTenant, error: userErr } = await supabase.from('users').insert({
-        username: finalUsername,
-        password: password.trim(),
-        role: 'tenant',
-        full_name: fullName.trim(),
-        phone: phone.trim() || null,
-        email: email.trim() || null,
-        active: true,
-      }).select('id, username').single();
-
-      if (userErr || !newTenant) {
-        Alert.alert(tr.common.error, tr.errors.saveFailed + ': ' + (userErr?.message || ''));
+      // 1. Backend'den session al
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        Alert.alert(tr.common.error, tr.errors.sessionNotFound);
         return;
       }
 
-      setFinalUsername(newTenant.username);
+      // 2. Kiracıyı backend API ile oluştur (davet e-postası gönderir)
+      const response = await fetch(`${BACKEND_URL}/api/users/create`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          role: 'tenant',
+          full_name: fullName.trim(),
+          phone: phone.trim() || null,
+        }),
+      });
 
-      // 3. Update property — link tenant, save payment info
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        Alert.alert(tr.common.error, errorData.detail || tr.errors.loadFailed);
+        return;
+      }
+
+      const { user_id } = await response.json();
+
+      // 3. Mülkü güncelle — kiracıyı bağla, ödeme bilgilerini kaydet
       const rentDayNum = parseInt(rentDay);
       const duesDayNum = parseInt(duesDay) || null;
       const duesAmt = parseFloat(duesAmount) || null;
       const depositAmt = parseFloat(depositAmount) || null;
 
       const { error: propErr } = await supabase.from('properties').update({
-        tenant_id: newTenant.id,
+        tenant_id: user_id,
         status: 'occupied',
         monthly_rent: parseFloat(monthlyRent),
         rent_day: rentDayNum,
@@ -163,14 +147,14 @@ export default function AddTenantWizard() {
         console.error('Property update error:', propErr);
       }
 
-      // 4. Create calendar events for next 12 months
-      const calendarEvents = [];
+      // 4. 12 aylık takvim etkinlikleri oluştur
+      const calendarEvents: any[] = [];
       const now = new Date();
       for (let i = 0; i < 12; i++) {
         const eventDate = new Date(now.getFullYear(), now.getMonth() + i, rentDayNum);
         calendarEvents.push({
           property_id: propertyId,
-          tenant_id: newTenant.id,
+          tenant_id: user_id,
           event_type: 'rent',
           event_date: eventDate.toISOString().split('T')[0],
           amount: parseFloat(monthlyRent),
@@ -182,7 +166,7 @@ export default function AddTenantWizard() {
           const duesDate = new Date(now.getFullYear(), now.getMonth() + i, duesDayNum);
           calendarEvents.push({
             property_id: propertyId,
-            tenant_id: newTenant.id,
+            tenant_id: user_id,
             event_type: 'dues',
             event_date: duesDate.toISOString().split('T')[0],
             amount: duesAmt,
@@ -191,12 +175,11 @@ export default function AddTenantWizard() {
           });
         }
 
-        // 5 day reminder
         const reminderDate = new Date(now.getFullYear(), now.getMonth() + i, rentDayNum - 5);
         if (reminderDate > now) {
           calendarEvents.push({
             property_id: propertyId,
-            tenant_id: newTenant.id,
+            tenant_id: user_id,
             event_type: 'reminder',
             event_date: reminderDate.toISOString().split('T')[0],
             amount: 0,
@@ -234,10 +217,14 @@ export default function AddTenantWizard() {
             <Text style={styles.successTitle}>{tr.tenantWizard.successTitle}</Text>
             <Text style={styles.successMessage}>{tr.tenantWizard.successMessage}</Text>
 
+            <View style={styles.successInvite}>
+              <Ionicons name="mail" size={20} color={theme.colors.primary} />
+              <Text style={styles.successInviteText}>
+                Davet bağlantısı <Text style={{ fontWeight: '700' }}>{email}</Text> adresine gönderildi.
+              </Text>
+            </View>
             <View style={styles.successDetails}>
               <SuccessRow label={tr.tenantWizard.fullName} value={fullName} />
-              <SuccessRow label={tr.tenantWizard.username} value={`@${finalUsername}`} />
-              <SuccessRow label={tr.auth.password} value={password} />
               <SuccessRow label={tr.propertyWizard.monthlyRent} value={`₺${monthlyRent}/ay`} />
             </View>
 
@@ -292,7 +279,7 @@ export default function AddTenantWizard() {
           </View>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>{tr.tenantWizard.email}</Text>
+            <Text style={styles.fieldLabel}>{tr.tenantWizard.email} *</Text>
             <TextInput
               style={styles.fieldInput}
               placeholder="ornek@email.com"
@@ -302,27 +289,7 @@ export default function AddTenantWizard() {
               keyboardType="email-address"
               autoCapitalize="none"
             />
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>{tr.tenantWizard.username}</Text>
-            <View style={styles.generatedField}>
-              <Ionicons name="at-outline" size={18} color={theme.colors.textMuted} />
-              <Text style={styles.generatedText}>{generatedUsername || tr.tenantWizard.usernameGenerationHint}</Text>
-            </View>
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>{tr.tenantWizard.password} *</Text>
-            <TextInput
-              style={styles.fieldInput}
-              placeholder="En az 4 karakter"
-              placeholderTextColor={theme.colors.textMuted}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
-            <Text style={styles.fieldHint}>{tr.tenantWizard.passwordChangeHint}</Text>
+            <Text style={styles.fieldHint}>Kiracı şifresini bu e-posta üzerinden kendisi belirleyecek.</Text>
           </View>
         </View>
       </ScrollView>
@@ -520,9 +487,8 @@ export default function AddTenantWizard() {
           <View style={styles.reviewCard}>
             <Text style={styles.reviewCardTitle}>{tr.tenantWizard.identityTitle}</Text>
             <ReviewRow label={tr.tenantWizard.fullName} value={fullName} />
-            <ReviewRow label={tr.tenantWizard.username} value={`@${generatedUsername}`} />
+            <ReviewRow label={tr.tenantWizard.email} value={email} />
             {phone && <ReviewRow label={tr.tenantWizard.phone} value={phone} />}
-            {email && <ReviewRow label={tr.tenantWizard.email} value={email} />}
           </View>
 
           <View style={[styles.reviewCard, { marginTop: 12 }]}>
@@ -771,6 +737,13 @@ const styles = StyleSheet.create({
   successIconWrap: { marginBottom: 20 },
   successTitle: { fontSize: 24, fontWeight: '700', color: theme.colors.textPrimary, textAlign: 'center', marginBottom: 8 },
   successMessage: { fontSize: 15, color: theme.colors.textSecondary, textAlign: 'center', marginBottom: 28 },
+  successInvite: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: theme.colors.primaryLight, borderRadius: theme.borderRadius.md,
+    padding: 14, width: '100%', marginBottom: 16,
+  },
+  successInviteText: { flex: 1, fontSize: 14, color: theme.colors.textSecondary, lineHeight: 20 },
+
   successDetails: {
     width: '100%', backgroundColor: theme.colors.surface,
     borderRadius: theme.borderRadius.lg, padding: 18,

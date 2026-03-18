@@ -9,10 +9,10 @@ ROOT_DIR = Path(__file__).parent.parent
 load_dotenv(ROOT_DIR / '.env')
 
 SUPABASE_URL = os.environ.get('SUPABASE_URL', '')
-SUPABASE_ANON_KEY = os.environ.get('SUPABASE_ANON_KEY', '')
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
 
-# Anon key client — token dogrulama icin
-_auth_client: Client = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+# Service role client — token dogrulama icin
+_auth_client: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
 security = HTTPBearer()
 
@@ -31,5 +31,5 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         return result.data
     except HTTPException:
         raise
-    except Exception:
-        raise HTTPException(status_code=401, detail="Gecersiz veya suresi dolmus token")
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=f"Token error: {type(e).__name__}: {str(e)}")

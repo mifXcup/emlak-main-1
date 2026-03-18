@@ -34,7 +34,7 @@ class LoginResponse(BaseModel):
 
 class CreateUserRequest(BaseModel):
     email: str
-    password: str
+    password: Optional[str] = None
     role: Literal["agent", "landlord", "tenant"]
     full_name: str
     phone: Optional[str] = None

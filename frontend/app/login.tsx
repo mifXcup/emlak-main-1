@@ -98,7 +98,7 @@ export default function LoginScreen() {
 
       if (error || !data.user) {
         triggerShake();
-        Alert.alert(tr.auth.loginFailed, tr.auth.invalidCredentials);
+        Alert.alert('Auth Hatası', error?.message || 'Giriş başarısız');
         return;
       }
 
@@ -111,7 +111,7 @@ export default function LoginScreen() {
 
       if (profileError || !profile) {
         triggerShake();
-        Alert.alert(tr.auth.loginFailed, tr.auth.invalidCredentials);
+        Alert.alert('Profil Hatası', profileError?.message || 'Profil bulunamadı');
         return;
       }
 

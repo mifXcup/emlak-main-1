@@ -28,7 +28,7 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
   agent: [
     { label: 'Ana Sayfa', icon: 'home-outline', path: '/agent/dashboard' },
     { label: 'Mülkler', icon: 'business-outline', path: '/agent/properties' },
-    { label: 'Bakım', icon: 'construct-outline', path: '/agent/maintenance' },
+    { label: 'Talepler', icon: 'construct-outline', path: '/agent/maintenance' },
     { label: 'Ayarlar', icon: 'settings-outline', path: '/agent/settings' },
   ],
   landlord: [

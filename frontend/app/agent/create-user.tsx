@@ -25,7 +25,6 @@ export default function CreateUserScreen() {
   
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [focused, setFocused] = useState<string | null>(null);
 
@@ -51,7 +50,7 @@ export default function CreateUserScreen() {
   };
 
   const handleCreate = async () => {
-    if (!fullName.trim() || !email.trim() || !password.trim()) {
+    if (!fullName.trim() || !email.trim()) {
       Alert.alert(tr.common.error, tr.users.fillAllFields);
       return;
     }
@@ -72,7 +71,6 @@ export default function CreateUserScreen() {
         },
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
-          password: password.trim(),
           role: userType,
           full_name: fullName.trim(),
           phone: phone.trim() || null,
@@ -107,6 +105,12 @@ export default function CreateUserScreen() {
               {tr.users.userCreatedSuccess.replace('{type}', getUserTypeLabel())}
             </Text>
 
+            <View style={styles.inviteNotice}>
+              <Ionicons name="mail" size={20} color={theme.colors.primary} />
+              <Text style={styles.inviteNoticeText}>
+                Davet bağlantısı <Text style={{ fontWeight: '700' }}>{email}</Text> adresine gönderildi.
+              </Text>
+            </View>
             <View style={styles.successDetails}>
               <View style={styles.successRow}>
                 <Text style={styles.successRowLabel}>{tr.users.fullName}</Text>
@@ -115,10 +119,6 @@ export default function CreateUserScreen() {
               <View style={styles.successRow}>
                 <Text style={styles.successRowLabel}>{tr.auth.email}</Text>
                 <Text style={[styles.successRowValue, styles.monoText]}>{email}</Text>
-              </View>
-              <View style={styles.successRow}>
-                <Text style={styles.successRowLabel}>{tr.auth.password}</Text>
-                <Text style={[styles.successRowValue, styles.monoText]}>{password}</Text>
               </View>
             </View>
 
@@ -211,20 +211,7 @@ export default function CreateUserScreen() {
       </View>
 
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>{tr.auth.password} *</Text>
-        <View style={[styles.inputContainer, focused === 'password' && styles.inputFocused]}>
-          <TextInput
-            style={styles.input}
-            placeholder={tr.users.passwordPlaceholder}
-            placeholderTextColor={theme.colors.textMuted}
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoCapitalize="none"
-            onFocus={() => setFocused('password')}
-            onBlur={() => setFocused(null)}
-          />
-        </View>
+        <Text style={styles.fieldHint}>Kullanıcı şifresini davet bağlantısı üzerinden kendisi belirleyecek.</Text>
       </View>
 
       <TouchableOpacity
@@ -313,6 +300,13 @@ const styles = StyleSheet.create({
   successIconWrap: { marginBottom: 20 },
   successTitle: { fontSize: 28, fontWeight: '800', color: theme.colors.textPrimary, textAlign: 'center', marginBottom: 8 },
   successMessage: { fontSize: 16, color: theme.colors.textSecondary, textAlign: 'center', marginBottom: 32 },
+  inviteNotice: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: theme.colors.primaryLight, borderRadius: theme.borderRadius.md,
+    padding: 14, width: '100%', marginBottom: 16,
+  },
+  inviteNoticeText: { flex: 1, fontSize: 14, color: theme.colors.textSecondary, lineHeight: 20 },
+
   successDetails: {
     width: '100%', backgroundColor: theme.colors.surface,
     borderRadius: theme.borderRadius.xl, padding: 20,

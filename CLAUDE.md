@@ -161,6 +161,32 @@ const BANNER_SUB: Record<string, string> = {
 - Props API değişmedi: `<CalendarWidget role="..." userId="..." />`
 - `DashboardScreen.tsx` üzerinden 3 rol otomatik etkilendi
 
+### Phase 4 — Davet Sistemi (Tamamlandı)
+
+**Sistem:** Emlakçı artık şifre girmez. Supabase davet e-postası gönderir, kullanıcı kendi şifresini belirler.
+
+| Dosya | Ne Yapıldı |
+|-------|-----------|
+| `backend/models/schemas.py` | `password: Optional[str] = None` — artık zorunlu değil |
+| `backend/api/routes/users.py` | `password` varsa `create_user`, yoksa `invite_user_by_email` |
+| `frontend/app/agent/add-tenant.tsx` | Şifre/kullanıcıadı alanları kaldırıldı; backend API'ye geçildi; e-posta zorunlu; başarı ekranı "davet gönderildi" mesajıyla güncellendi |
+| `frontend/app/agent/create-user.tsx` | Şifre alanı kaldırıldı; API body'den password çıkarıldı; başarı ekranı güncellendi |
+| `frontend/app.json` | `"scheme": "emlak"` — deep link şeması |
+| `frontend/app/_layout.tsx` | Deep link listener: `emlak://auth/callback` URL'ini yakalar, `verifyOtp` çağırır, `/set-password` ekranına yönlendirir |
+| `frontend/app/set-password.tsx` | YENİ — davetkar tasarım, shake/spring animasyonu, şifre toggle, hata satır içi |
+
+**Davet akışı:**
+```
+Emlakçı → ad + email girer (şifre YOK)
+→ backend: invite_user_by_email() → Supabase davet maili gönderir
+→ kullanıcı linke tıklar → emlak://auth/callback açılır
+→ _layout.tsx verifyOtp() → /set-password ekranı
+→ supabase.auth.updateUser({ password }) → AsyncStorage kayıt → rol bazlı dashboard
+```
+
+**Supabase Dashboard'da Manuel Yapılması Gereken (bir kez):**
+- Authentication → URL Configuration → Redirect URLs → `emlak://auth/callback` ekle
+
 ---
 
 ### Zaten İyi Yapılmış — Dokunma

@@ -21,16 +21,29 @@ def create_user(request: CreateUserRequest, current_user: dict = Depends(get_cur
             raise HTTPException(status_code=404, detail="Mulk bulunamadi")
 
     # Supabase Auth'a ekle (trigger public.users'a yazar)
-    auth_response = supabase.auth.admin.create_user({
-        'email': request.email,
-        'password': request.password,
-        'email_confirm': True,
-        'user_metadata': {
-            'role': request.role,
-            'full_name': request.full_name,
-            'phone': request.phone or ''
-        }
-    })
+    if request.password:
+        auth_response = supabase.auth.admin.create_user({
+            'email': request.email,
+            'password': request.password,
+            'email_confirm': True,
+            'user_metadata': {
+                'role': request.role,
+                'full_name': request.full_name,
+                'phone': request.phone or ''
+            }
+        })
+    else:
+        auth_response = supabase.auth.admin.invite_user_by_email(
+            request.email,
+            options={
+                'data': {
+                    'role': request.role,
+                    'full_name': request.full_name,
+                    'phone': request.phone or ''
+                },
+                'redirect_to': 'emlak://auth/callback'
+            }
+        )
 
     if not auth_response.user:
         raise HTTPException(status_code=400, detail="Kullanici olusturulamadi")
