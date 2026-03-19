@@ -1,0 +1,82 @@
+# Implementation Plan - Real Estate Management Platform Updates
+
+This plan outlines the changes required to implement the new Landlord and Tenant user experiences, adhering to the specified design rules and navigation structure.
+
+## Proposed Changes
+
+### [Component] Global Styles & Theme
+Update the theme to include the required color palette and global styles.
+
+#### [MODIFY] [theme.ts](file:///C:/Users/senoc/Desktop/emlak-main-master/frontend/app/theme.ts)
+- Add `highlightYellow: '#FFEB3B'` (sarı vurgular) to the color palette.
+- Ensure cream background and fire orange accents are consistently used.
+
+### [Component] Navigation
+Centralize navigation and remove the middle FAB as per requirements.
+
+#### [MODIFY] [AppBottomNav.tsx](file:///C:/Users/senoc/Desktop/emlak-main-master/frontend/components/Shared/AppBottomNav.tsx)
+- Update menu items for all roles:
+  - Ana Sayfa
+  - Mülkler / Evim (Context dependent)
+  - Sözleşmeler / Belgeler
+  - Profil
+- Remove the middle Floating Action Button (FAB) for all roles.
+- Adjust layout to be sleek and fixed at the bottom.
+
+### [Component] Home Page (Shared)
+Refactor the landing page to be informative and serve all users.
+
+#### [MODIFY] [index.tsx](file:///C:/Users/senoc/Desktop/emlak-main-master/frontend/app/index.tsx)
+- Transform from a pure login screen to a public landing page.
+- Sections: Intro, Advantages, Happy Customers, Services.
+- Add a "Giriş Yap" (Login) button that leads to a dedicated login flow if not authenticated.
+
+### [Component] Landlord Experience
+Implement screens for property management and financial tracking.
+
+#### [MODIFY] [properties.tsx](file:///C:/Users/senoc/Desktop/emlak-main-master/frontend/app/landlord/properties.tsx)
+- Implement a list of properties with cards showing image, name, address, rent, tenant info.
+- Add filtering (rented, vacant, for sale) and sorting (newly added, rent price, alphabetical).
+- Set as read-only.
+
+#### [MODIFY] [property-detail.tsx](file:///C:/Users/senoc/Desktop/emlak-main-master/frontend/app/landlord/property-detail.tsx)
+- Detailed property info (type, rooms, etc.).
+- Tenant info and financial overview.
+- Documents section (DASK, contract).
+- Property activity history (Timeline).
+
+#### [NEW] [archive.tsx](file:///C:/Users/senoc/Desktop/emlak-main-master/frontend/app/landlord/archive.tsx)
+- Central archive for documents and payments.
+- Financial summary card at the top.
+- Search and filter by document type.
+
+#### [MODIFY] [dashboard.tsx](file:///C:/Users/senoc/Desktop/emlak-main-master/frontend/app/landlord/dashboard.tsx)
+- Financial dashboard with monthly rent charts and key metrics (yield, occupancy).
+
+### [Component] Tenant Experience
+Implement screens for home viewing and maintenance reporting.
+
+#### [MODIFY] [dashboard.tsx](file:///C:/Users/senoc/Desktop/emlak-main-master/frontend/app/tenant/dashboard.tsx)
+- Redesign as "Evim" screen showing current home details (rent, dues, contract dates).
+
+#### [MODIFY] [maintenance-request.tsx](file:///C:/Users/senoc/Desktop/emlak-main-master/frontend/app/tenant/maintenance-request.tsx)
+- Implement a 4-step animated flow: 
+  1. Title (select problem type)
+  2. Description
+  3. Photo upload
+  4. Confirmation
+
+#### [MODIFY] [receipts.tsx](file:///C:/Users/senoc/Desktop/emlak-main-master/frontend/app/tenant/receipts.tsx)
+- Document management screen for contracts and receipts.
+- Allow uploading new receipts.
+
+## Verification Plan
+
+### Automated Tests
+- Run existing linting and build checks: `npm run lint` and `npm run test` (if applicable).
+
+### Manual Verification
+- **Navigation Test**: Verify the bottom nav bar shows correct labels and icons for both Landlord and Tenant.
+- **Role Switch**: Log in as Landlord and verify the "Mülklerim" list and details are read-only.
+- **Fault Report Flow**: Log in as Tenant, start a maintenance request, and walk through the 4-step wizard. Verify animations and final confirmation.
+- **UI Audit**: Check colors against the requested palette (Cream background, Fire Orange accent, Brown headers).

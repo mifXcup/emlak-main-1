@@ -1,0 +1,1449 @@
+import React, { useState, useCallback } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  TextInput,
+  ScrollView,
+  FlatList,
+  StatusBar,
+  Alert,
+  ActivityIndicator,
+  Image,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, useFocusEffect } from 'expo-router';
+import { MaterialIcons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from '../../services/supabase';
+import { theme } from '../theme';
+
+// ─── Design Tokens ───────────────────────────────────────────────
+const c = {
+  primary: '#FF5722',
+  softBrown: '#5D4037',
+  cream: '#FDFBF7',
+  cardBg: '#FFFFFF',
+  textMuted: '#5D4037',
+  border: 'rgba(93,64,55,0.08)',
+  success: '#22C55E',
+  error: '#EF4444',
+  muted: 'rgba(93,64,55,0.4)',
+};
+
+// ─── Types ───────────────────────────────────────────────────────
+type PropertyStatus = 'for-rent' | 'for-sale' | 'vacant';
+type FurnishingType = 'furnished' | 'unfurnished';
+
+interface UserItem {
+  id: string;
+  full_name: string;
+  username: string;
+  property_count?: number;
+}
+
+// ─── Progress Bar ────────────────────────────────────────────────
+function ProgressBar({ currentStep, totalSteps }: { currentStep: number; totalSteps: number }) {
+  return (
+    <View style={styles.progressContainer}>
+      <View style={styles.progressRow}>
+        {Array.from({ length: totalSteps }, (_, i) => {
+          const segStep = i + 1;
+          const isCompleted = segStep < currentStep;
+          const isActive = segStep === currentStep;
+          return (
+            <View key={segStep} style={styles.progressSegmentWrapper}>
+              <View
+                style={[
+                  styles.progressSegment,
+                  isCompleted && styles.progressSegmentCompleted,
+                  isActive && styles.progressSegmentActive,
+                ]}
+              >
+                {isCompleted && (
+                  <MaterialIcons name="check" size={10} color="#fff" />
+                )}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+      <Text style={styles.progressLabel}>Adım {currentStep} / {totalSteps}</Text>
+    </View>
+  );
+}
+
+// ─── Main Component ──────────────────────────────────────────────
+export default function CreatePropertyWizard() {
+  const insets = useSafeAreaInsets();
+
+  useFocusEffect(
+    useCallback(() => {
+      const check = async () => {
+        const userStr = await AsyncStorage.getItem('user_data');
+        const user = userStr ? JSON.parse(userStr) : null;
+        const allowedRoles = ['agent', 'admin', 'manager', 'staff', 'employee'];
+        if (!user || !allowedRoles.includes(user.role)) {
+          router.replace('/agent/dashboard');
+        }
+      };
+      check();
+    }, [])
+  );
+
+  const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(false);
+
+  // Step 1
+  const [propertyName, setPropertyName] = useState('');
+
+  // Step 2
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [district, setDistrict] = useState('');
+  const [propertyType, setPropertyType] = useState('apartment');
+  const [propertyStatus, setPropertyStatus] = useState<PropertyStatus>('for-rent');
+  const [furnishing, setFurnishing] = useState<FurnishingType>('furnished');
+  const [rentPrice, setRentPrice] = useState('');
+  const [maintenanceFee, setMaintenanceFee] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
+
+  // Step 3
+  const [tenantMode, setTenantMode] = useState<'none' | 'assign'>('none');
+  const [tenants, setTenants] = useState<UserItem[]>([]);
+  const [loadingTenants, setLoadingTenants] = useState(false);
+  const [selectedTenant, setSelectedTenant] = useState<string | null>(null);
+  const [landlords, setLandlords] = useState<UserItem[]>([]);
+  const [loadingLandlords, setLoadingLandlords] = useState(false);
+  const [selectedLandlord, setSelectedLandlord] = useState<string | null>(null);
+  const [staff, setStaff] = useState<UserItem[]>([]);
+  const [loadingStaff, setLoadingStaff] = useState(false);
+  const [selectedStaff, setSelectedStaff] = useState<string | null>(null);
+
+  // Step 4
+  const [daskDoc, setDaskDoc] = useState<string | null>(null);
+  const [daskDocName, setDaskDocName] = useState<string | null>(null);
+  const [contractDoc, setContractDoc] = useState<string | null>(null);
+  const [contractDocName, setContractDocName] = useState<string | null>(null);
+
+  // ─── Data Loaders ─────────────────────────────────────────────
+  const loadTenants = async () => {
+    if (tenants.length > 0) return;
+    setLoadingTenants(true);
+    try {
+      const { data } = await supabase
+        .from('users')
+        .select('id, full_name, username')
+        .eq('role', 'tenant');
+      setTenants(data || []);
+    } catch {
+      // silent
+    } finally {
+      setLoadingTenants(false);
+    }
+  };
+
+  const loadLandlords = async () => {
+    if (landlords.length > 0) return;
+    setLoadingLandlords(true);
+    try {
+      const { data } = await supabase
+        .from('users')
+        .select('id, full_name, username')
+        .eq('role', 'landlord');
+      setLandlords(data || []);
+    } catch {
+      // silent
+    } finally {
+      setLoadingLandlords(false);
+    }
+  };
+
+  const loadStaff = async () => {
+    if (staff.length > 0) return;
+    setLoadingStaff(true);
+    try {
+      const { data } = await supabase
+        .from('users')
+        .select('id, full_name, email')
+        .eq('role', 'employee');
+      setStaff(data || []);
+    } catch {
+      // silent
+    } finally {
+      setLoadingStaff(false);
+    }
+  };
+
+  // ─── Photo Picker ──────────────────────────────────────────────
+  const pickPhotos = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      quality: 0.7,
+      selectionLimit: 10 - photos.length,
+    });
+    if (!result.canceled) {
+      setPhotos(prev => [...prev, ...result.assets.map(a => a.uri)]);
+    }
+  };
+
+  const removePhoto = (index: number) => {
+    setPhotos(prev => prev.filter((_, i) => i !== index));
+  };
+
+  // ─── Document Picker ──────────────────────────────────────────
+  const pickDocument = async (type: 'dask' | 'contract') => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images', 'videos'],
+      quality: 0.8,
+    });
+    if (!result.canceled && result.assets[0]) {
+      const uri = result.assets[0].uri;
+      const segments = uri.split('/');
+      const fileName = segments[segments.length - 1];
+      if (type === 'dask') {
+        setDaskDoc(uri);
+        setDaskDocName(fileName);
+      } else {
+        setContractDoc(uri);
+        setContractDocName(fileName);
+      }
+    }
+  };
+
+  // ─── Navigation ───────────────────────────────────────────────
+  const handleNext = () => {
+    if (step === 1) {
+      if (!propertyName.trim()) {
+        Alert.alert('Uyarı', 'Mülk adı boş olamaz.');
+        return;
+      }
+      setStep(2);
+    } else if (step === 2) {
+      if (!address.trim() || !city.trim() || !district.trim()) {
+        Alert.alert('Uyarı', 'Adres, şehir ve ilçe alanları zorunludur.');
+        return;
+      }
+      if (propertyStatus === 'for-rent' && !rentPrice.trim()) {
+        Alert.alert('Uyarı', 'Kiralık mülkler için kira fiyatı girilmelidir.');
+        return;
+      }
+      setStep(3);
+      loadTenants();
+      loadLandlords();
+      loadStaff();
+    } else if (step === 3) {
+      if (!selectedLandlord) {
+        Alert.alert('Uyarı', 'Lütfen bir ev sahibi seçin.');
+        return;
+      }
+      setStep(4);
+    } else if (step === 4) {
+      setStep(5);
+    } else if (step === 5) {
+      handleComplete();
+    }
+  };
+
+  const handleBack = () => {
+    if (step > 1) {
+      setStep(step - 1);
+    } else {
+      router.back();
+    }
+  };
+
+  // ─── Submit ───────────────────────────────────────────────────
+  const handleComplete = async () => {
+    setLoading(true);
+    try {
+      const status = selectedTenant ? 'occupied' : 'vacant';
+
+      const { data, error } = await supabase
+        .from('properties')
+        .insert({
+          description: propertyName,
+          address,
+          city,
+          district,
+          property_type: propertyType,
+          status,
+          monthly_rent: parseFloat(rentPrice) || 0,
+          landlord_id: selectedLandlord,
+          tenant_id: selectedTenant || null,
+          agent_id: selectedStaff || null,
+        })
+        .select('id')
+        .single();
+
+      if (error) {
+        Alert.alert('Hata', 'Mülk oluşturulurken bir hata oluştu: ' + error.message);
+        return;
+      }
+
+      if (data?.id) {
+        router.replace(`/agent/property-detail?id=${data.id}` as any);
+      } else {
+        router.replace('/agent/properties');
+      }
+    } catch {
+      Alert.alert('Hata', 'Beklenmeyen bir hata oluştu.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ═════════════════════════════════════════════════════════════
+  // STEP 1: Mülk Adı
+  // ═════════════════════════════════════════════════════════════
+  const renderStep1 = () => (
+    <ScrollView
+      style={styles.scrollView}
+      contentContainerStyle={styles.step1Content}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.centeredCard}>
+        <View style={styles.step1IconWrapper}>
+          <MaterialIcons name="apartment" size={48} color={c.primary} />
+        </View>
+        <Text style={styles.step1Title}>Mülk Adı</Text>
+        <Text style={styles.step1Subtitle}>Mülkünüze akılda kalıcı bir isim verin</Text>
+        <TextInput
+          style={styles.step1Input}
+          placeholder="Örn: Kadıköy 3+1 Daire"
+          placeholderTextColor={c.muted}
+          value={propertyName}
+          onChangeText={setPropertyName}
+          autoFocus
+        />
+        <TouchableOpacity
+          style={styles.primaryButton}
+          onPress={handleNext}
+          activeOpacity={0.85}
+          accessibilityLabel="Devam Et"
+        >
+          <Text style={styles.primaryButtonText}>Devam Et →</Text>
+        </TouchableOpacity>
+      </View>
+    </ScrollView>
+  );
+
+  // ═════════════════════════════════════════════════════════════
+  // STEP 2: Mülk Detayları
+  // ═════════════════════════════════════════════════════════════
+  const renderStep2 = () => (
+    <ScrollView
+      style={styles.scrollView}
+      contentContainerStyle={styles.stepContent}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Mülk Detayları</Text>
+
+        {/* Address */}
+        <View style={styles.fieldGroup}>
+          <View style={styles.fieldLabelRow}>
+            <MaterialIcons name="location-on" size={14} color={c.muted} />
+            <Text style={styles.fieldLabel}>Adres</Text>
+          </View>
+          <TextInput
+            style={styles.textInput}
+            placeholder="Tam adresi girin"
+            placeholderTextColor={c.muted}
+            value={address}
+            onChangeText={setAddress}
+            multiline
+          />
+        </View>
+
+        {/* Şehir & İlçe */}
+        <View style={styles.twoCol}>
+          <View style={[styles.fieldGroup, styles.colHalf]}>
+            <Text style={styles.fieldLabel}>Şehir</Text>
+            <TextInput
+              style={styles.textInput}
+              placeholder="Şehir"
+              placeholderTextColor={c.muted}
+              value={city}
+              onChangeText={setCity}
+            />
+          </View>
+          <View style={[styles.fieldGroup, styles.colHalf]}>
+            <Text style={styles.fieldLabel}>İlçe</Text>
+            <TextInput
+              style={styles.textInput}
+              placeholder="İlçe"
+              placeholderTextColor={c.muted}
+              value={district}
+              onChangeText={setDistrict}
+            />
+          </View>
+        </View>
+
+        {/* Mülk Tipi */}
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>Mülk Tipi</Text>
+          <View style={styles.pillGroup}>
+            {(
+              [
+                { key: 'apartment', label: 'Daire' },
+                { key: 'house', label: 'Müstakil' },
+                { key: 'office', label: 'Ofis' },
+              ]
+            ).map(opt => (
+              <TouchableOpacity
+                key={opt.key}
+                style={[styles.pill, propertyType === opt.key && styles.pillSelected]}
+                onPress={() => setPropertyType(opt.key)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.pillText, propertyType === opt.key && styles.pillTextSelected]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Mülk Durumu */}
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>Mülk Durumu</Text>
+          <View style={styles.pillGroup}>
+            {(
+              [
+                { key: 'for-rent' as PropertyStatus, label: 'Kiralık' },
+                { key: 'for-sale' as PropertyStatus, label: 'Satılık' },
+                { key: 'vacant' as PropertyStatus, label: 'Boş' },
+              ]
+            ).map(opt => (
+              <TouchableOpacity
+                key={opt.key}
+                style={[styles.pill, propertyStatus === opt.key && styles.pillSelected]}
+                onPress={() => setPropertyStatus(opt.key)}
+                activeOpacity={0.8}
+                accessibilityLabel={opt.label}
+              >
+                <Text style={[styles.pillText, propertyStatus === opt.key && styles.pillTextSelected]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Eşya Durumu */}
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>Eşya Durumu</Text>
+          <View style={styles.pillGroup}>
+            {(
+              [
+                { key: 'furnished' as FurnishingType, label: 'Mobilyalı' },
+                { key: 'unfurnished' as FurnishingType, label: 'Mobilyasız' },
+              ]
+            ).map(opt => (
+              <TouchableOpacity
+                key={opt.key}
+                style={[styles.pill, furnishing === opt.key && styles.pillSelected]}
+                onPress={() => setFurnishing(opt.key)}
+                activeOpacity={0.8}
+                accessibilityLabel={opt.label}
+              >
+                <Text style={[styles.pillText, furnishing === opt.key && styles.pillTextSelected]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Fiyat Alanları */}
+        <View style={styles.twoCol}>
+          {propertyStatus === 'for-rent' && (
+            <View style={[styles.fieldGroup, styles.colHalf]}>
+              <Text style={styles.fieldLabel}>Kira Fiyatı (₺)</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="0"
+                placeholderTextColor={c.muted}
+                value={rentPrice}
+                onChangeText={setRentPrice}
+                keyboardType="numeric"
+              />
+            </View>
+          )}
+          <View style={[styles.fieldGroup, propertyStatus === 'for-rent' ? styles.colHalf : styles.colFull]}>
+            <Text style={styles.fieldLabel}>Aidat (₺)</Text>
+            <TextInput
+              style={styles.textInput}
+              placeholder="0"
+              placeholderTextColor={c.muted}
+              value={maintenanceFee}
+              onChangeText={setMaintenanceFee}
+              keyboardType="numeric"
+            />
+          </View>
+        </View>
+
+        {/* Fotoğraflar */}
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>Mülk Fotoğrafları</Text>
+          <TouchableOpacity
+            style={styles.uploadArea}
+            onPress={pickPhotos}
+            activeOpacity={0.8}
+            accessibilityLabel="Fotoğraf Yükle"
+          >
+            <MaterialIcons name="cloud-upload" size={28} color={c.primary} />
+            <Text style={styles.uploadTitle}>Fotoğraf Yükle</Text>
+            <Text style={styles.uploadHint}>Sürükleyip bırakın veya göz atın</Text>
+          </TouchableOpacity>
+          {photos.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.photoRow}
+            >
+              {photos.map((uri, i) => (
+                <View key={i} style={styles.photoThumb}>
+                  <Image source={{ uri }} style={styles.photoImage} />
+                  <TouchableOpacity
+                    style={styles.photoRemoveBtn}
+                    onPress={() => removePhoto(i)}
+                    accessibilityLabel="Fotoğrafı kaldır"
+                  >
+                    <MaterialIcons name="close" size={14} color="#fff" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      </View>
+    </ScrollView>
+  );
+
+  // ═════════════════════════════════════════════════════════════
+  // STEP 3: Kiracı & Sorumlu
+  // ═════════════════════════════════════════════════════════════
+  const renderStep3 = () => (
+    <ScrollView
+      style={styles.scrollView}
+      contentContainerStyle={styles.stepContent}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.card}>
+        {/* Kiracı Bölümü */}
+        <View style={styles.sectionHeader}>
+          <MaterialIcons name="person-outline" size={20} color={c.softBrown} />
+          <View style={styles.sectionHeaderText}>
+            <Text style={styles.sectionTitle}>Kiracı</Text>
+            <Text style={styles.sectionSubtitle}>Atanmış kiracı var mı?</Text>
+          </View>
+        </View>
+
+        <View style={styles.pillGroup}>
+          <TouchableOpacity
+            style={[styles.pill, tenantMode === 'none' && styles.pillSelected]}
+            onPress={() => {
+              setTenantMode('none');
+              setSelectedTenant(null);
+            }}
+            activeOpacity={0.8}
+            accessibilityLabel="Kiracı Yok"
+          >
+            <Text style={[styles.pillText, tenantMode === 'none' && styles.pillTextSelected]}>
+              Kiracı Yok
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.pill, tenantMode === 'assign' && styles.pillSelected]}
+            onPress={() => setTenantMode('assign')}
+            activeOpacity={0.8}
+            accessibilityLabel="Kiracı Ata"
+          >
+            <Text style={[styles.pillText, tenantMode === 'assign' && styles.pillTextSelected]}>
+              Kiracı Ata
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {tenantMode === 'assign' && (
+          <View style={styles.userListContainer}>
+            {loadingTenants ? (
+              <ActivityIndicator color={c.primary} style={styles.loader} />
+            ) : tenants.length === 0 ? (
+              <Text style={styles.emptyText}>Kayıtlı kiracı bulunamadı.</Text>
+            ) : (
+              <FlatList
+                data={tenants}
+                keyExtractor={item => item.id}
+                scrollEnabled={false}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={[
+                      styles.userItem,
+                      selectedTenant === item.id && styles.userItemSelected,
+                    ]}
+                    onPress={() =>
+                      setSelectedTenant(prev => (prev === item.id ? null : item.id))
+                    }
+                    activeOpacity={0.8}
+                    accessibilityLabel={item.full_name}
+                  >
+                    <View style={styles.userAvatar}>
+                      <Text style={styles.userAvatarText}>
+                        {(item.full_name || 'K').charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={styles.userInfo}>
+                      <Text style={styles.userName}>{item.full_name}</Text>
+                      <Text style={styles.userUsername}>@{item.username}</Text>
+                    </View>
+                    {selectedTenant === item.id && (
+                      <MaterialIcons name="check-circle" size={22} color={c.primary} />
+                    )}
+                  </TouchableOpacity>
+                )}
+              />
+            )}
+          </View>
+        )}
+
+        <View style={styles.sectionDivider} />
+
+        {/* Ev Sahibi Bölümü */}
+        <View style={styles.sectionHeader}>
+          <MaterialIcons name="business" size={20} color={c.softBrown} />
+          <View style={styles.sectionHeaderText}>
+            <Text style={styles.sectionTitle}>Ev Sahibi Seçin</Text>
+            <Text style={styles.sectionSubtitle}>Zorunlu alan</Text>
+          </View>
+        </View>
+
+        {loadingLandlords ? (
+          <ActivityIndicator color={c.primary} style={styles.loader} />
+        ) : landlords.length === 0 ? (
+          <Text style={styles.emptyText}>Kayıtlı ev sahibi bulunamadı.</Text>
+        ) : (
+          <FlatList
+            data={landlords}
+            keyExtractor={item => item.id}
+            scrollEnabled={false}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={[
+                  styles.userItem,
+                  selectedLandlord === item.id && styles.userItemSelected,
+                ]}
+                onPress={() => setSelectedLandlord(item.id)}
+                activeOpacity={0.8}
+                accessibilityLabel={item.full_name}
+              >
+                <View style={styles.userAvatarLandlord}>
+                  <Text style={styles.userAvatarText}>
+                    {(item.full_name || 'E').charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                <View style={styles.userInfo}>
+                  <Text style={styles.userName}>{item.full_name}</Text>
+                  <Text style={styles.userUsername}>@{item.username}</Text>
+                  {item.property_count !== undefined && (
+                    <Text style={styles.propertyCount}>{item.property_count} mülk</Text>
+                  )}
+                </View>
+                {selectedLandlord === item.id && (
+                  <MaterialIcons name="check-circle" size={22} color={c.primary} />
+                )}
+              </TouchableOpacity>
+            )}
+          />
+        )}
+
+        <View style={styles.sectionDivider} />
+
+        {/* Çalışan Bölümü */}
+        <View style={styles.sectionHeader}>
+          <MaterialIcons name="badge" size={20} color={c.softBrown} />
+          <View style={styles.sectionHeaderText}>
+            <Text style={styles.sectionTitle}>Çalışan Ata</Text>
+            <Text style={styles.sectionSubtitle}>Sorumlu emlak personeli (Opsiyonel)</Text>
+          </View>
+        </View>
+
+        {loadingStaff ? (
+          <ActivityIndicator color={c.primary} style={styles.loader} />
+        ) : staff.length === 0 ? (
+          <Text style={styles.emptyText}>Kayıtlı personel bulunamadı.</Text>
+        ) : (
+          <FlatList
+            data={staff}
+            keyExtractor={item => item.id}
+            scrollEnabled={false}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={[
+                  styles.userItem,
+                  selectedStaff === item.id && styles.userItemSelected,
+                ]}
+                onPress={() =>
+                  setSelectedStaff(prev => (prev === item.id ? null : item.id))
+                }
+                activeOpacity={0.8}
+                accessibilityLabel={item.full_name}
+              >
+                <View style={[styles.userAvatar, { backgroundColor: theme.colors.infoLight }]}>
+                  <Text style={[styles.userAvatarText, { color: theme.colors.info }]}>
+                    {(item.full_name || 'P').charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                <View style={styles.userInfo}>
+                  <Text style={styles.userName}>{item.full_name}</Text>
+                  <Text style={styles.userUsername}>{item.email}</Text>
+                </View>
+                {selectedStaff === item.id && (
+                  <MaterialIcons name="check-circle" size={22} color={c.primary} />
+                )}
+              </TouchableOpacity>
+            )}
+          />
+        )}
+      </View>
+    </ScrollView>
+  );
+
+  // ═════════════════════════════════════════════════════════════
+  // STEP 4: Belgeler
+  // ═════════════════════════════════════════════════════════════
+  const renderStep4 = () => (
+    <ScrollView
+      style={styles.scrollView}
+      contentContainerStyle={styles.stepContent}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Mülk Belgelerini Yükle</Text>
+
+        <DocumentUploadRow
+          label="DASK Sigorta Belgesi"
+          fileName={daskDocName}
+          onPress={() => pickDocument('dask')}
+        />
+
+        <View style={styles.docSpacer} />
+
+        <DocumentUploadRow
+          label="Kira Sözleşmesi"
+          fileName={contractDocName}
+          onPress={() => pickDocument('contract')}
+        />
+      </View>
+    </ScrollView>
+  );
+
+  // ═════════════════════════════════════════════════════════════
+  // STEP 5: İnceleme
+  // ═════════════════════════════════════════════════════════════
+  const renderStep5 = () => {
+    const landlordObj = landlords.find(l => l.id === selectedLandlord);
+    const tenantObj = tenants.find(t => t.id === selectedTenant);
+    const statusLabel =
+      propertyStatus === 'for-rent'
+        ? 'Kiralık'
+        : propertyStatus === 'for-sale'
+        ? 'Satılık'
+        : 'Boş';
+    const docCount = (daskDoc ? 1 : 0) + (contractDoc ? 1 : 0);
+
+    return (
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.stepContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Mülkü İncele</Text>
+
+          <ReviewRow label="Mülk Adı" value={propertyName || '—'} />
+          <ReviewRow label="Şehir/İlçe" value={`${city} / ${district}`} />
+          <ReviewRow label="Adres" value={address || '—'} />
+          <ReviewRow
+            label="Mülk Tipi"
+            value={propertyType === 'apartment' ? 'Daire' : propertyType === 'house' ? 'Müstakil' : 'Ofis'}
+          />
+          <View style={styles.reviewRow}>
+            <Text style={styles.reviewLabel}>Durum</Text>
+            <View
+              style={[
+                styles.statusBadge,
+                propertyStatus === 'for-rent' && styles.statusBadgeRent,
+                propertyStatus === 'for-sale' && styles.statusBadgeSale,
+                propertyStatus === 'vacant' && styles.statusBadgeVacant,
+              ]}
+            >
+              <Text style={styles.statusBadgeText}>{statusLabel}</Text>
+            </View>
+          </View>
+          <ReviewRow
+            label="Eşya Durumu"
+            value={furnishing === 'furnished' ? 'Mobilyalı' : 'Mobilyasız'}
+          />
+          {propertyStatus === 'for-rent' && (
+            <ReviewRow label="Kira Fiyatı" value={rentPrice ? `₺${rentPrice}` : '—'} />
+          )}
+          <ReviewRow label="Aidat" value={maintenanceFee ? `₺${maintenanceFee}` : '—'} />
+          <ReviewRow
+            label="Atanan Kiracı"
+            value={tenantObj ? tenantObj.full_name : '—'}
+          />
+          <ReviewRow
+            label="Ev Sahibi"
+            value={landlordObj ? landlordObj.full_name : '—'}
+          />
+          <ReviewRow
+            label="Sorumlu Çalışan"
+            value={staff.find(s => s.id === selectedStaff)?.full_name || '—'}
+          />
+          <ReviewRow
+            label="Belgeler"
+            value={docCount > 0 ? `${docCount} belge yüklendi` : 'Belge yüklenmedi'}
+            isLast
+          />
+        </View>
+      </ScrollView>
+    );
+  };
+
+  // ═════════════════════════════════════════════════════════════
+  // RENDER
+  // ═════════════════════════════════════════════════════════════
+  return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <StatusBar barStyle="dark-content" backgroundColor={c.cream} />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={handleBack}
+          accessibilityLabel="Geri"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <MaterialIcons name="arrow-back" size={22} color={c.softBrown} />
+          <Text style={styles.backBtnText}>Geri</Text>
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Yeni Mülk Oluştur</Text>
+        <View style={styles.headerRight} />
+      </View>
+
+      <ProgressBar currentStep={step} totalSteps={5} />
+
+      {/* Step Content */}
+      <View style={styles.flex}>
+        {step === 1 && renderStep1()}
+        {step === 2 && renderStep2()}
+        {step === 3 && renderStep3()}
+        {step === 4 && renderStep4()}
+        {step === 5 && renderStep5()}
+      </View>
+
+      {/* Bottom Bar — step 1 has its own button */}
+      {step > 1 && (
+        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 12 }]}>
+          <TouchableOpacity
+            style={styles.secondaryButton}
+            onPress={handleBack}
+            activeOpacity={0.85}
+            accessibilityLabel="Geri"
+          >
+            <Text style={styles.secondaryButtonText}>Geri</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.primaryButton, styles.primaryButtonFlex, loading && styles.buttonDisabled]}
+            onPress={handleNext}
+            disabled={loading}
+            activeOpacity={0.85}
+            accessibilityLabel={step === 5 ? 'Mülkü Oluştur' : 'Devam Et'}
+          >
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : step === 5 ? (
+              <Text style={styles.primaryButtonText}>Mülkü Oluştur</Text>
+            ) : (
+              <Text style={styles.primaryButtonText}>Devam Et →</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+}
+
+// ─── Document Upload Row ─────────────────────────────────────────
+function DocumentUploadRow({
+  label,
+  fileName,
+  onPress,
+}: {
+  label: string;
+  fileName: string | null;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      style={styles.docUploadArea}
+      onPress={onPress}
+      activeOpacity={0.8}
+      accessibilityLabel={label + ' yükle'}
+    >
+      <MaterialIcons
+        name={fileName ? 'description' : 'insert-drive-file'}
+        size={24}
+        color={fileName ? c.primary : c.muted}
+      />
+      <View style={styles.docInfo}>
+        <Text style={[styles.docLabel, fileName ? styles.docLabelActive : null]}>
+          {label}
+        </Text>
+        <Text style={styles.docHint}>{fileName ? fileName : 'PDF veya Görsel'}</Text>
+      </View>
+      <MaterialIcons
+        name={fileName ? 'check-circle' : 'upload'}
+        size={22}
+        color={fileName ? c.success : c.muted}
+      />
+    </TouchableOpacity>
+  );
+}
+
+// ─── Review Row ──────────────────────────────────────────────────
+function ReviewRow({
+  label,
+  value,
+  isLast,
+}: {
+  label: string;
+  value: string;
+  isLast?: boolean;
+}) {
+  return (
+    <View style={[styles.reviewRow, isLast ? styles.reviewRowLast : null]}>
+      <Text style={styles.reviewLabel}>{label}</Text>
+      <Text style={styles.reviewValue}>{value}</Text>
+    </View>
+  );
+}
+
+// ─── Styles ──────────────────────────────────────────────────────
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: c.cream,
+  },
+  flex: {
+    flex: 1,
+  },
+
+  // Header
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: c.cream,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minWidth: 64,
+    minHeight: 44,
+  },
+  backBtnText: {
+    fontSize: 15,
+    color: c.softBrown,
+    fontWeight: '500',
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: c.softBrown,
+    textAlign: 'center',
+    flex: 1,
+  },
+  headerRight: {
+    minWidth: 64,
+  },
+
+  // Progress Bar
+  progressContainer: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    backgroundColor: c.cream,
+  },
+  progressRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 6,
+  },
+  progressSegmentWrapper: {
+    flex: 1,
+  },
+  progressSegment: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: c.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressSegmentCompleted: {
+    backgroundColor: c.primary,
+    height: 18,
+    borderRadius: 9,
+  },
+  progressSegmentActive: {
+    backgroundColor: c.primary,
+    opacity: 0.5,
+    height: 6,
+  },
+  progressLabel: {
+    fontSize: 12,
+    color: c.muted,
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+
+  // Scroll & Step Content
+  scrollView: {
+    flex: 1,
+  },
+  stepContent: {
+    padding: 16,
+    paddingBottom: 32,
+  },
+
+  // Step 1 centered
+  step1Content: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 24,
+  },
+  centeredCard: {
+    backgroundColor: c.cardBg,
+    borderRadius: 20,
+    padding: 28,
+    alignItems: 'center',
+    shadowColor: c.softBrown,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+  step1IconWrapper: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: 'rgba(255,87,34,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+  },
+  step1Title: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: c.softBrown,
+    marginBottom: 6,
+  },
+  step1Subtitle: {
+    fontSize: 14,
+    color: c.muted,
+    marginBottom: 24,
+    textAlign: 'center',
+  },
+  step1Input: {
+    width: '100%',
+    backgroundColor: c.cream,
+    borderWidth: 1.5,
+    borderColor: c.border,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+    color: c.softBrown,
+    marginBottom: 20,
+  },
+
+  // Card
+  card: {
+    backgroundColor: c.cardBg,
+    borderRadius: 20,
+    padding: 20,
+    shadowColor: c.softBrown,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: c.softBrown,
+    marginBottom: 20,
+  },
+
+  // Field Group
+  fieldGroup: {
+    marginBottom: 18,
+  },
+  fieldLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 8,
+  },
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: c.softBrown,
+    marginBottom: 8,
+  },
+  textInput: {
+    backgroundColor: c.cream,
+    borderWidth: 1.5,
+    borderColor: c.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: c.softBrown,
+  },
+
+  // Two Col
+  twoCol: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 0,
+  },
+  colHalf: {
+    flex: 1,
+  },
+  colFull: {
+    flex: 1,
+  },
+
+  // Pill Group
+  pillGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 4,
+  },
+  pill: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 99,
+    borderWidth: 1.5,
+    borderColor: c.border,
+    backgroundColor: c.cardBg,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  pillSelected: {
+    backgroundColor: c.primary,
+    borderColor: c.primary,
+  },
+  pillText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: c.softBrown,
+  },
+  pillTextSelected: {
+    color: '#fff',
+  },
+
+  // Upload Area
+  uploadArea: {
+    borderWidth: 1.5,
+    borderColor: c.primary,
+    borderStyle: 'dashed',
+    borderRadius: 14,
+    paddingVertical: 24,
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,87,34,0.03)',
+  },
+  uploadTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: c.primary,
+  },
+  uploadHint: {
+    fontSize: 12,
+    color: c.muted,
+  },
+
+  // Photo Row
+  photoRow: {
+    marginTop: 12,
+  },
+  photoThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: 10,
+    marginRight: 8,
+    overflow: 'hidden',
+  },
+  photoImage: {
+    width: '100%',
+    height: '100%',
+  },
+  photoRemoveBtn: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: c.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Section
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginBottom: 14,
+  },
+  sectionHeaderText: {
+    flex: 1,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: c.softBrown,
+  },
+  sectionSubtitle: {
+    fontSize: 12,
+    color: c.muted,
+    marginTop: 2,
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: c.border,
+    marginVertical: 20,
+  },
+
+  // User List
+  userListContainer: {
+    marginTop: 10,
+  },
+  loader: {
+    marginVertical: 16,
+  },
+  emptyText: {
+    fontSize: 14,
+    color: c.muted,
+    textAlign: 'center',
+    paddingVertical: 12,
+  },
+  userItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: c.border,
+    marginBottom: 8,
+    backgroundColor: c.cream,
+  },
+  userItemSelected: {
+    borderColor: c.primary,
+    backgroundColor: 'rgba(255,87,34,0.05)',
+  },
+  userAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(93,64,55,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  userAvatarLandlord: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: c.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  userAvatarText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  userInfo: {
+    flex: 1,
+  },
+  userName: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: c.softBrown,
+  },
+  userUsername: {
+    fontSize: 12,
+    color: c.muted,
+    marginTop: 1,
+  },
+  propertyCount: {
+    fontSize: 11,
+    color: c.primary,
+    marginTop: 2,
+    fontWeight: '500',
+  },
+
+  // Document Upload
+  docUploadArea: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1.5,
+    borderColor: c.border,
+    borderStyle: 'dashed',
+    borderRadius: 14,
+    padding: 16,
+    backgroundColor: c.cream,
+    minHeight: 64,
+  },
+  docInfo: {
+    flex: 1,
+  },
+  docLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: c.softBrown,
+  },
+  docLabelActive: {
+    color: c.primary,
+  },
+  docHint: {
+    fontSize: 12,
+    color: c.muted,
+    marginTop: 2,
+  },
+  docSpacer: {
+    height: 12,
+  },
+
+  // Review
+  reviewRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: c.border,
+  },
+  reviewRowLast: {
+    borderBottomWidth: 0,
+  },
+  reviewLabel: {
+    fontSize: 12,
+    color: c.muted,
+    flex: 1,
+  },
+  reviewValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: c.softBrown,
+    flex: 1.5,
+    textAlign: 'right',
+  },
+
+  // Status Badge
+  statusBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 99,
+    backgroundColor: c.primary,
+  },
+  statusBadgeRent: {
+    backgroundColor: c.primary,
+  },
+  statusBadgeSale: {
+    backgroundColor: c.softBrown,
+  },
+  statusBadgeVacant: {
+    backgroundColor: c.muted,
+  },
+  statusBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#fff',
+  },
+
+  // Buttons
+  primaryButton: {
+    backgroundColor: c.primary,
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    minHeight: 52,
+    shadowColor: c.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  primaryButtonFlex: {
+    flex: 1,
+    width: undefined,
+  },
+  primaryButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  secondaryButton: {
+    backgroundColor: c.cardBg,
+    borderRadius: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: c.softBrown,
+    minHeight: 52,
+    minWidth: 80,
+  },
+  secondaryButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: c.softBrown,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+
+  // Bottom Bar
+  bottomBar: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    backgroundColor: c.cream,
+    borderTopWidth: 1,
+    borderTopColor: c.border,
+  },
+});
