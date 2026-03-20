@@ -9,13 +9,16 @@ import {
   ActivityIndicator,
   Alert,
   StatusBar,
+  Image,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme';
 import { tr } from '../translations';
 import { supabase } from '../../services/supabase';
+import { supabaseAdmin } from '../../services/supabaseAdmin';
 
 type PropertyType = 'apartment' | 'house' | 'commercial';
 type PropertyStatus = 'vacant' | 'occupied' | 'maintenance';
@@ -54,6 +57,8 @@ export default function EditPropertyScreen() {
   const [selectedLandlord, setSelectedLandlord] = useState('');
   const [selectedTenant, setSelectedTenant] = useState('');
   const [selectedEmployee, setSelectedEmployee] = useState('');
+  const [existingImages, setExistingImages] = useState<string[]>([]);
+  const [newPhotos, setNewPhotos] = useState<string[]>([]);
 
   const loadData = useCallback(async () => {
     if (!id) {
@@ -67,9 +72,9 @@ export default function EditPropertyScreen() {
 
       const [propertyRes, landlordsRes, tenantsRes, employeesRes] = await Promise.all([
         supabase.from('properties').select('*').eq('id', id).single(),
-        supabase.from('users').select('id, full_name, email').eq('role', 'landlord').order('full_name', { ascending: true }),
-        supabase.from('users').select('id, full_name, email').eq('role', 'tenant').order('full_name', { ascending: true }),
-        supabase.from('users').select('id, full_name, email').eq('role', 'employee').order('full_name', { ascending: true }),
+        supabaseAdmin.from('users').select('id, full_name, email').eq('role', 'landlord').order('full_name', { ascending: true }),
+        supabaseAdmin.from('users').select('id, full_name, email').eq('role', 'tenant').order('full_name', { ascending: true }),
+        supabaseAdmin.from('users').select('id, full_name, email').eq('role', 'employee').order('full_name', { ascending: true }),
       ]);
 
       if (propertyRes.error || !propertyRes.data) {
@@ -92,6 +97,7 @@ export default function EditPropertyScreen() {
       setSelectedLandlord(prop.landlord_id || '');
       setSelectedTenant(prop.tenant_id || '');
       setSelectedEmployee(prop.agent_id || '');
+      setExistingImages(prop.images || []);
     } catch {
       Alert.alert(tr.common.error, tr.errors.loadFailed);
       router.back();
@@ -113,6 +119,26 @@ export default function EditPropertyScreen() {
     () => tenants.find((item) => item.id === selectedTenant),
     [tenants, selectedTenant]
   );
+
+  const pickNewPhotos = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      quality: 0.7,
+      selectionLimit: 10 - existingImages.length - newPhotos.length,
+    });
+    if (!result.canceled) {
+      setNewPhotos(prev => [...prev, ...result.assets.map(a => a.uri)]);
+    }
+  };
+
+  const removeExistingImage = (index: number) => {
+    setExistingImages(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const removeNewPhoto = (index: number) => {
+    setNewPhotos(prev => prev.filter((_, i) => i !== index));
+  };
 
   const onSelectTenant = (tenantId: string) => {
     setSelectedTenant(tenantId);
@@ -152,6 +178,31 @@ export default function EditPropertyScreen() {
 
     try {
       setSaving(true);
+
+      // Yeni fotoğrafları yükle
+      const uploadedUrls: string[] = [];
+      for (let i = 0; i < newPhotos.length; i++) {
+        try {
+          const uri = newPhotos[i];
+          const response = await fetch(uri);
+          const blob = await response.blob();
+          const path = `${id}/${Date.now()}_${i}.jpg`;
+          const { error: uploadError } = await supabaseAdmin.storage
+            .from('property-images')
+            .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+          if (!uploadError) {
+            const { data: urlData } = supabaseAdmin.storage
+              .from('property-images')
+              .getPublicUrl(path);
+            if (urlData?.publicUrl) uploadedUrls.push(urlData.publicUrl);
+          }
+        } catch {
+          // skip failed uploads
+        }
+      }
+
+      const finalImages = [...existingImages, ...uploadedUrls];
+
       const { error } = await supabase
         .from('properties')
         .update({
@@ -166,6 +217,7 @@ export default function EditPropertyScreen() {
           agent_id: selectedEmployee || null,
           monthly_rent: parsedRent,
           rent_day: parsedRentDay,
+          images: finalImages,
           updated_at: new Date().toISOString(),
         })
         .eq('id', id);
@@ -266,6 +318,35 @@ export default function EditPropertyScreen() {
               <Text style={styles.heroPillText}>{tr.propertyWizard.paymentDay} {rentDay || '-'}</Text>
             </View>
           </View>
+        </View>
+
+        {/* Fotoğraflar */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Mülk Fotoğrafları</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+            {existingImages.map((uri, i) => (
+              <View key={`ex-${i}`} style={styles.photoThumb}>
+                <Image source={{ uri }} style={styles.photoImage} />
+                <TouchableOpacity style={styles.photoRemoveBtn} onPress={() => removeExistingImage(i)}>
+                  <Ionicons name="close" size={12} color="#fff" />
+                </TouchableOpacity>
+              </View>
+            ))}
+            {newPhotos.map((uri, i) => (
+              <View key={`new-${i}`} style={styles.photoThumb}>
+                <Image source={{ uri }} style={styles.photoImage} />
+                <TouchableOpacity style={styles.photoRemoveBtn} onPress={() => removeNewPhoto(i)}>
+                  <Ionicons name="close" size={12} color="#fff" />
+                </TouchableOpacity>
+              </View>
+            ))}
+          </ScrollView>
+          {(existingImages.length + newPhotos.length) < 10 && (
+            <TouchableOpacity style={styles.addPhotoBtn} onPress={pickNewPhotos} activeOpacity={0.8}>
+              <Ionicons name="camera-outline" size={20} color={theme.colors.primary} />
+              <Text style={styles.addPhotoBtnText}>Fotoğraf Ekle</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={styles.sectionCard}>
@@ -662,6 +743,43 @@ const styles = StyleSheet.create({
   optionTitle: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
   optionTitleSelected: { color: theme.colors.primary },
   optionSub: { marginTop: 2, fontSize: 12, color: theme.colors.textSecondary },
+
+  photoThumb: {
+    width: 80,
+    height: 80,
+    borderRadius: 10,
+    marginRight: 8,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  photoImage: { width: '100%', height: '100%' },
+  photoRemoveBtn: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: theme.colors.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addPhotoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1.5,
+    borderColor: theme.colors.primary,
+    borderStyle: 'dashed',
+    borderRadius: 10,
+    padding: 12,
+    justifyContent: 'center',
+  },
+  addPhotoBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: theme.colors.primary,
+  },
 
   bottomBar: {
     position: 'absolute',

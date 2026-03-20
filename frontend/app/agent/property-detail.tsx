@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, ScrollView,
-  ActivityIndicator, StatusBar, Image, Share
+  ActivityIndicator, StatusBar, Image, Share, FlatList, Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -12,12 +12,29 @@ import { supabase } from '../../services/supabase';
 import { theme } from '../theme';
 import { getPropertyImage } from '../../utils/propertyHelpers';
 
-const AMENITIES = [
-  { icon: 'wifi', label: 'Wi-Fi' },
-  { icon: 'local-parking', label: 'Otopark' },
-  { icon: 'pool', label: 'Havuz' },
-  { icon: 'fitness-center', label: 'Spor Salonu' },
-];
+const SCREEN_WIDTH = Dimensions.get('window').width;
+
+const AMENITY_ICONS: Record<string, string> = {
+  wifi: 'wifi',
+  parking: 'local-parking',
+  pool: 'pool',
+  gym: 'fitness-center',
+  elevator: 'elevator',
+  balcony: 'balcony',
+  security: 'security',
+  generator: 'bolt',
+};
+
+const AMENITY_LABELS: Record<string, string> = {
+  wifi: 'Wi-Fi',
+  parking: 'Otopark',
+  pool: 'Havuz',
+  gym: 'Spor Salonu',
+  elevator: 'Asansör',
+  balcony: 'Balkon',
+  security: 'Güvenlik',
+  generator: 'Jeneratör',
+};
 
 export default function PropertyDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -27,6 +44,7 @@ export default function PropertyDetailScreen() {
   const [tenant, setTenant] = useState<any>(null);
   const [landlord, setLandlord] = useState<any>(null);
   const [userRole, setUserRole] = useState<string>('agent');
+  const [carouselIndex, setCarouselIndex] = useState(0);
   const canEditProperty = userRole !== 'tenant';
 
   const loadUserAndProperty = useCallback(async () => {
@@ -150,13 +168,39 @@ export default function PropertyDetailScreen() {
 
         {/* ─── HERO GALLERY ─── */}
         <View style={s.heroWrapper}>
-          <Image source={{ uri: heroImage }} style={s.heroImage} resizeMode="cover" />
-          <View style={s.dotsContainer}>
-            <View style={s.dotActive} />
-            <View style={s.dot} />
-            <View style={s.dot} />
-            <View style={s.dot} />
-          </View>
+          {property.images?.length > 0 ? (
+            <>
+              <FlatList
+                horizontal
+                pagingEnabled
+                data={property.images}
+                keyExtractor={(_: any, i: number) => String(i)}
+                renderItem={({ item }: { item: string }) => (
+                  <Image source={{ uri: item }} style={[s.heroImage, { width: SCREEN_WIDTH }]} resizeMode="cover" />
+                )}
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={e => {
+                  const index = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+                  setCarouselIndex(index);
+                }}
+              />
+              <View style={s.dotsContainer}>
+                {property.images.map((_: any, i: number) => (
+                  <View key={i} style={i === carouselIndex ? s.dotActive : s.dot} />
+                ))}
+              </View>
+            </>
+          ) : (
+            <>
+              <Image source={{ uri: heroImage }} style={s.heroImage} resizeMode="cover" />
+              <View style={s.dotsContainer}>
+                <View style={s.dotActive} />
+                <View style={s.dot} />
+                <View style={s.dot} />
+                <View style={s.dot} />
+              </View>
+            </>
+          )}
         </View>
 
         {/* ─── CONTENT ─── */}
@@ -206,20 +250,24 @@ export default function PropertyDetailScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Amenities */}
-          <View style={s.section}>
-            <Text style={s.sectionTitle}>{tr.propertyWizard.amenities}</Text>
-            <View style={s.amenitiesGrid}>
-              {AMENITIES.map((am, idx) => (
-                <View key={idx} style={s.amenityCard}>
-                  <View style={s.amenityIconBg}>
-                    <MaterialIcons name={am.icon as any} size={20} color={theme.colors.primary} />
-                  </View>
-                  <Text style={s.amenityText}>{tr.amenities[am.icon as keyof typeof tr.amenities] || am.label}</Text>
-                </View>
-              ))}
+          {/* Özellikler */}
+          {property.amenities && Object.values(property.amenities).some(Boolean) && (
+            <View style={s.section}>
+              <Text style={s.sectionTitle}>{tr.propertyWizard.amenities}</Text>
+              <View style={s.amenitiesGrid}>
+                {Object.entries(property.amenities as Record<string, boolean>)
+                  .filter(([, v]) => v === true)
+                  .map(([key]) => (
+                    <View key={key} style={s.amenityCard}>
+                      <View style={s.amenityIconBg}>
+                        <MaterialIcons name={(AMENITY_ICONS[key] ?? 'check') as any} size={20} color={theme.colors.primary} />
+                      </View>
+                      <Text style={s.amenityText}>{AMENITY_LABELS[key] ?? key}</Text>
+                    </View>
+                  ))}
+              </View>
             </View>
-          </View>
+          )}
 
           {/* Özel Koşullar */}
           {property.special_terms ? (

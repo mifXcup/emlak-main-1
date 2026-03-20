@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, ScrollView,
-  ActivityIndicator, StatusBar, Image, Share,
+  ActivityIndicator, StatusBar, Image, Share, FlatList, Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -14,13 +14,29 @@ import { theme, badgeStyles, priorityStyles } from '../theme';
 // Landlord view — canEditProperty her zaman false
 const canEditProperty = false;
 
-// Placeholder amenities
-const AMENITIES = [
-  { icon: 'wifi', label: 'Wi-Fi' },
-  { icon: 'local-parking', label: 'Otopark' },
-  { icon: 'pool', label: 'Havuz' },
-  { icon: 'fitness-center', label: 'Spor Salonu' },
-];
+const SCREEN_WIDTH = Dimensions.get('window').width;
+
+const AMENITY_ICONS: Record<string, string> = {
+  wifi: 'wifi',
+  parking: 'local-parking',
+  pool: 'pool',
+  gym: 'fitness-center',
+  elevator: 'elevator',
+  balcony: 'balcony',
+  security: 'security',
+  generator: 'bolt',
+};
+
+const AMENITY_LABELS: Record<string, string> = {
+  wifi: 'Wi-Fi',
+  parking: 'Otopark',
+  pool: 'Havuz',
+  gym: 'Spor Salonu',
+  elevator: 'Asansör',
+  balcony: 'Balkon',
+  security: 'Güvenlik',
+  generator: 'Jeneratör',
+};
 
 export default function LandlordPropertyDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,6 +46,7 @@ export default function LandlordPropertyDetailScreen() {
   const [tenant, setTenant] = useState<any>(null);
   const [landlord, setLandlord] = useState<any>(null);
   const [maintenanceHistory, setMaintenanceHistory] = useState<any[]>([]);
+  const [carouselIndex, setCarouselIndex] = useState(0);
 
   const loadData = useCallback(async () => {
     try {
@@ -48,7 +65,7 @@ export default function LandlordPropertyDetailScreen() {
       if (prop.landlord_id) {
         const { data: ll } = await supabase
           .from('users')
-          .select('full_name, username, phone')
+          .select('full_name, email, phone')
           .eq('id', prop.landlord_id)
           .single();
         setLandlord(ll);
@@ -58,7 +75,7 @@ export default function LandlordPropertyDetailScreen() {
       if (prop.tenant_id) {
         const { data: tn } = await supabase
           .from('users')
-          .select('full_name, username, phone')
+          .select('full_name, email, phone')
           .eq('id', prop.tenant_id)
           .single();
         setTenant(tn);
@@ -138,10 +155,9 @@ export default function LandlordPropertyDetailScreen() {
   }
 
   const statusColors = getStatusStyle(property.status);
-  const heroImage =
-    property.id % 2 === 0
-      ? 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800'
-      : 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=800';
+  const fallbackHero = property.id % 2 === 0
+    ? 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800'
+    : 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=800';
 
   return (
     <View style={s.container}>
@@ -166,13 +182,39 @@ export default function LandlordPropertyDetailScreen() {
       >
         {/* ═══ HERO ═══ */}
         <View style={s.heroWrapper}>
-          <Image source={{ uri: heroImage }} style={s.heroImage} resizeMode="cover" />
-          <View style={s.dotsContainer}>
-            <View style={s.dotActive} />
-            <View style={s.dot} />
-            <View style={s.dot} />
-            <View style={s.dot} />
-          </View>
+          {property.images?.length > 0 ? (
+            <>
+              <FlatList
+                horizontal
+                pagingEnabled
+                data={property.images}
+                keyExtractor={(_: any, i: number) => String(i)}
+                renderItem={({ item }: { item: string }) => (
+                  <Image source={{ uri: item }} style={[s.heroImage, { width: SCREEN_WIDTH }]} resizeMode="cover" />
+                )}
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={e => {
+                  const index = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+                  setCarouselIndex(index);
+                }}
+              />
+              <View style={s.dotsContainer}>
+                {property.images.map((_: any, i: number) => (
+                  <View key={i} style={i === carouselIndex ? s.dotActive : s.dot} />
+                ))}
+              </View>
+            </>
+          ) : (
+            <>
+              <Image source={{ uri: fallbackHero }} style={s.heroImage} resizeMode="cover" />
+              <View style={s.dotsContainer}>
+                <View style={s.dotActive} />
+                <View style={s.dot} />
+                <View style={s.dot} />
+                <View style={s.dot} />
+              </View>
+            </>
+          )}
         </View>
 
         {/* ═══ İÇERİK ═══ */}
@@ -217,7 +259,7 @@ export default function LandlordPropertyDetailScreen() {
                 style={{ marginBottom: 4 }}
               />
               <Text style={s.chipLabel}>{tr.properties.area.toUpperCase()}</Text>
-              <Text style={s.chipVal}>120 m²</Text>
+              <Text style={s.chipVal}>{property.area ? `${property.area} m²` : '—'}</Text>
             </View>
             <View style={s.infoChip}>
               <MaterialIcons
@@ -255,25 +297,27 @@ export default function LandlordPropertyDetailScreen() {
           </View>
 
           {/* Özellikler */}
-          <View style={s.section}>
-            <Text style={s.sectionTitle}>{tr.propertyWizard.amenities}</Text>
-            <View style={s.amenitiesGrid}>
-              {AMENITIES.map((am, idx) => (
-                <View key={idx} style={s.amenityCard}>
-                  <View style={s.amenityIconBg}>
-                    <MaterialIcons
-                      name={am.icon as any}
-                      size={20}
-                      color={theme.colors.primary}
-                    />
-                  </View>
-                  <Text style={s.amenityText}>
-                    {(tr.amenities as any)[am.icon] || am.label}
-                  </Text>
-                </View>
-              ))}
+          {property.amenities && Object.values(property.amenities).some(Boolean) && (
+            <View style={s.section}>
+              <Text style={s.sectionTitle}>{tr.propertyWizard.amenities}</Text>
+              <View style={s.amenitiesGrid}>
+                {Object.entries(property.amenities as Record<string, boolean>)
+                  .filter(([, v]) => v === true)
+                  .map(([key]) => (
+                    <View key={key} style={s.amenityCard}>
+                      <View style={s.amenityIconBg}>
+                        <MaterialIcons
+                          name={(AMENITY_ICONS[key] ?? 'check') as any}
+                          size={20}
+                          color={theme.colors.primary}
+                        />
+                      </View>
+                      <Text style={s.amenityText}>{AMENITY_LABELS[key] ?? key}</Text>
+                    </View>
+                  ))}
+              </View>
             </View>
-          </View>
+          )}
 
           {/* İlgili Kişiler */}
           <View style={s.section}>

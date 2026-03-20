@@ -338,8 +338,10 @@ export default function CalendarWidget({ role, userId }: CalendarWidgetProps) {
           const dotColors   = getDotColors(eventsForDay);
 
           return (
-            <View key={dateKey} style={[s.dayCell, isToday && s.todayCell]}>
-              <Text style={[s.dayText, isToday && s.todayText]}>{day}</Text>
+            <View key={dateKey} style={s.dayCell}>
+              <View style={[s.dayInner, isToday && s.todayCell]}>
+                <Text style={[s.dayText, isToday && s.todayText]}>{day}</Text>
+              </View>
               {dotColors.length > 0 && (
                 <View style={s.dotRow}>
                   {dotColors.map((color, di) => (
@@ -520,9 +522,16 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  dayInner: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   todayCell: {
     backgroundColor: theme.calendar.selectedDayBg,
-    borderRadius: theme.borderRadius.round,
+    borderRadius: 16,
   },
   dayText: {
     fontSize: theme.fontSize.md,

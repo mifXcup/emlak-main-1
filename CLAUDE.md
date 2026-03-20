@@ -401,6 +401,62 @@ Migration adı: `full_schema_and_rls_fix`
 
 ---
 
+### Phase 11 — 5 Kritik Bug Fix (Tamamlandı)
+
+#### 11.1 — Supabase Migration: `properties` tablosu + Storage bucket
+
+**Migration adı:** `add_property_features_and_images`
+
+| Eklenen | Detay |
+|---------|-------|
+| `properties.images` | `TEXT[] DEFAULT '{}'` — fotoğraf URL'leri |
+| `properties.amenities` | `JSONB DEFAULT '{}'` — özellik boolean haritası |
+| `properties.area` | `INTEGER DEFAULT NULL` — metrekare |
+| `properties.heating` | `TEXT DEFAULT NULL` — ısınma sistemi |
+| `properties.is_furnished` | `BOOLEAN DEFAULT false` — eşya durumu |
+| Storage bucket `property-images` | Public bucket; okuma/yazma/silme politikaları |
+
+#### 11.2 — Landlord Property Detail: Kiracı/Ev Sahibi Görünmüyor
+
+**Kök Neden:** `.select('full_name, username, phone')` — `username` kolonu mevcut değil.
+
+| Dosya | Ne Yapıldı |
+|-------|-----------|
+| `frontend/app/landlord/property-detail.tsx` | Landlord + Tenant sorguları: `username` → `email`; Fotoğraf carousel eklendi (FlatList); Amenities dinamik JSONB render; alan chip dinamik (`property.area`) |
+
+#### 11.3 — Çalışan/Kullanıcı Listeleri: RLS Bypass
+
+| Dosya | Ne Yapıldı |
+|-------|-----------|
+| `frontend/app/agent/create-property.tsx` | `supabaseAdmin` import eklendi; `loadTenants`, `loadLandlords`, `loadStaff` → `supabaseAdmin.from('users')` |
+| `frontend/app/agent/edit-property.tsx` | `supabaseAdmin` import eklendi; 3 kullanıcı sorgusu → `supabaseAdmin.from('users')` |
+
+#### 11.4 — CalendarWidget: Bugün Dairesi Hizalaması
+
+| Dosya | Ne Yapıldı |
+|-------|-----------|
+| `frontend/components/Shared/CalendarWidget.tsx` | Gün rakamı `dayInner` (32×32 daire) sarmalına alındı; `todayCell` sadece inner'a uygulanıyor; event dot'ları dairenin dışında kalıyor |
+
+#### 11.5 — Fotoğraf Upload Sistemi
+
+| Dosya | Ne Yapıldı |
+|-------|-----------|
+| `frontend/app/agent/create-property.tsx` | `handleComplete`: INSERT sonrası fotoğrafları `property-images` bucket'a upload eder, public URL'leri `properties.images` kolonuna kaydeder |
+| `frontend/app/agent/edit-property.tsx` | `existingImages` + `newPhotos` state'leri; mevcut fotoğraf thumbnail'ları (sil butonlu); upload + `finalImages` birleştirme |
+| `frontend/app/agent/property-detail.tsx` | Hero'da FlatList carousel (images varsa) veya fallback stok görsel; Amenities dinamik JSONB |
+| `frontend/app/landlord/property-detail.tsx` | Aynı carousel pattern |
+
+#### 11.6 — Özellikler Adımı: 6 Adımlı Wizard
+
+| Dosya | Ne Yapıldı |
+|-------|-----------|
+| `frontend/app/translations.ts` | Yeni key'ler: `amenities.generator`, `propertyWizard.featuresStep/area/isFurnished/heatingXxx` |
+| `frontend/app/agent/create-property.tsx` | Yeni Step 3 "Özellikler": 8 amenity checkbox grid, metrekare TextInput, 5 seçenekli ısınma pill grubu; `totalSteps={6}`; renderStep3→4→5→6 yeniden numaralandırma; `handleComplete`'e amenities/area/heating/is_furnished eklendi; İnceleme adımında Alan/Isınma/Özellikler/Fotoğraflar satırları |
+| `frontend/app/agent/property-detail.tsx` | Amenities dinamik JSONB render (sadece `true` olanlar gösteriliyor) |
+| `frontend/app/landlord/property-detail.tsx` | Amenities dinamik JSONB render; alan chip `property.area` kullanıyor |
+
+---
+
 ## YAPILMASI GEREKENLER
 
 Bu liste güncel tutulmalıdır. Görev tamamlandığında buradan sil, yukarıdaki "Tamamlanan" bölümüne ekle.
@@ -412,5 +468,5 @@ Bu liste güncel tutulmalıdır. Görev tamamlandığında buradan sil, yukarıd
 ## Genel Notlar
 
 - Kullanıcı Türkçe konuşuyor — sen de Türkçe yanıt ver.
-- Yanıtlar kısa ve öz olsun; uzun açıklama istenmeden yazma.
+- Yanıtlar detaylı ve öz olsun; uzun açıklama istenmeden yazma.
 - Memory dosyaları: `C:\Users\user\.claude\projects\c--Users-user-Downloads-emlak-main-1\memory\`

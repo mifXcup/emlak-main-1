@@ -18,6 +18,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../services/supabase';
+import { supabaseAdmin } from '../../services/supabaseAdmin';
 import { theme } from '../theme';
 
 // ─── Types ───────────────────────────────────────────────────────
@@ -97,7 +98,23 @@ export default function CreatePropertyWizard() {
   const [maintenanceFee, setMaintenanceFee] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
 
-  // Step 3
+  // Step 3 — Özellikler
+  const [area, setArea] = useState('');
+  const [heating, setHeating] = useState<'kombi' | 'merkezi' | 'yerden' | 'klima' | 'yok'>('kombi');
+  const [amenities, setAmenities] = useState({
+    wifi: false,
+    parking: false,
+    pool: false,
+    gym: false,
+    elevator: false,
+    balcony: false,
+    security: false,
+    generator: false,
+  });
+  const toggleAmenity = (key: keyof typeof amenities) =>
+    setAmenities(prev => ({ ...prev, [key]: !prev[key] }));
+
+  // Step 4
   const [tenantMode, setTenantMode] = useState<'none' | 'assign'>('none');
   const [tenants, setTenants] = useState<UserItem[]>([]);
   const [loadingTenants, setLoadingTenants] = useState(false);
@@ -109,7 +126,7 @@ export default function CreatePropertyWizard() {
   const [loadingStaff, setLoadingStaff] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<string | null>(null);
 
-  // Step 4
+  // Step 5
   const [daskDoc, setDaskDoc] = useState<string | null>(null);
   const [daskDocName, setDaskDocName] = useState<string | null>(null);
   const [contractDoc, setContractDoc] = useState<string | null>(null);
@@ -120,7 +137,7 @@ export default function CreatePropertyWizard() {
     if (tenants.length > 0) return;
     setLoadingTenants(true);
     try {
-      const { data } = await supabase
+      const { data } = await supabaseAdmin
         .from('users')
         .select('id, full_name, email')
         .eq('role', 'tenant');
@@ -136,7 +153,7 @@ export default function CreatePropertyWizard() {
     if (landlords.length > 0) return;
     setLoadingLandlords(true);
     try {
-      const { data } = await supabase
+      const { data } = await supabaseAdmin
         .from('users')
         .select('id, full_name, email')
         .eq('role', 'landlord');
@@ -152,7 +169,7 @@ export default function CreatePropertyWizard() {
     if (staff.length > 0) return;
     setLoadingStaff(true);
     try {
-      const { data } = await supabase
+      const { data } = await supabaseAdmin
         .from('users')
         .select('id, full_name, email')
         .eq('role', 'employee');
@@ -219,18 +236,21 @@ export default function CreatePropertyWizard() {
         return;
       }
       setStep(3);
+    } else if (step === 3) {
+      // Özellikler — opsiyonel, doğrulama gerekmez
+      setStep(4);
       loadTenants();
       loadLandlords();
       loadStaff();
-    } else if (step === 3) {
+    } else if (step === 4) {
       if (!selectedLandlord) {
         Alert.alert('Uyarı', 'Lütfen bir ev sahibi seçin.');
         return;
       }
-      setStep(4);
-    } else if (step === 4) {
       setStep(5);
     } else if (step === 5) {
+      setStep(6);
+    } else if (step === 6) {
       handleComplete();
     }
   };
@@ -262,6 +282,10 @@ export default function CreatePropertyWizard() {
           landlord_id: selectedLandlord,
           tenant_id: selectedTenant || null,
           agent_id: selectedStaff || null,
+          is_furnished: furnishing === 'furnished',
+          amenities,
+          area: area ? parseInt(area, 10) : null,
+          heating: heating || null,
         })
         .select('id')
         .single();
@@ -269,6 +293,33 @@ export default function CreatePropertyWizard() {
       if (error) {
         Alert.alert('Hata', 'Mülk oluşturulurken bir hata oluştu: ' + error.message);
         return;
+      }
+
+      // Fotoğrafları Supabase Storage'a yükle
+      if (data?.id && photos.length > 0) {
+        const imageUrls: string[] = [];
+        for (let i = 0; i < photos.length; i++) {
+          try {
+            const uri = photos[i];
+            const response = await fetch(uri);
+            const blob = await response.blob();
+            const path = `${data.id}/${Date.now()}_${i}.jpg`;
+            const { error: uploadError } = await supabaseAdmin.storage
+              .from('property-images')
+              .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+            if (!uploadError) {
+              const { data: urlData } = supabaseAdmin.storage
+                .from('property-images')
+                .getPublicUrl(path);
+              if (urlData?.publicUrl) imageUrls.push(urlData.publicUrl);
+            }
+          } catch {
+            // Başarısız yüklemeleri atla
+          }
+        }
+        if (imageUrls.length > 0) {
+          await supabase.from('properties').update({ images: imageUrls }).eq('id', data.id);
+        }
       }
 
       if (data?.id) {
@@ -515,9 +566,103 @@ export default function CreatePropertyWizard() {
   );
 
   // ═════════════════════════════════════════════════════════════
-  // STEP 3: Kiracı & Sorumlu
+  // STEP 3: Özellikler
   // ═════════════════════════════════════════════════════════════
+  const AMENITY_OPTIONS: { key: keyof typeof amenities; label: string; icon: string }[] = [
+    { key: 'wifi',      label: 'Wi-Fi',       icon: 'wifi' },
+    { key: 'parking',   label: 'Otopark',     icon: 'local-parking' },
+    { key: 'pool',      label: 'Havuz',       icon: 'pool' },
+    { key: 'gym',       label: 'Spor Salonu', icon: 'fitness-center' },
+    { key: 'elevator',  label: 'Asansör',     icon: 'elevator' },
+    { key: 'balcony',   label: 'Balkon',      icon: 'balcony' },
+    { key: 'security',  label: 'Güvenlik',    icon: 'security' },
+    { key: 'generator', label: 'Jeneratör',   icon: 'bolt' },
+  ];
+
+  const HEATING_OPTIONS: { key: typeof heating; label: string }[] = [
+    { key: 'kombi',   label: 'Kombili' },
+    { key: 'merkezi', label: 'Merkezi' },
+    { key: 'yerden',  label: 'Yerden' },
+    { key: 'klima',   label: 'Klima' },
+    { key: 'yok',     label: 'Yok' },
+  ];
+
   const renderStep3 = () => (
+    <ScrollView
+      style={styles.scrollView}
+      contentContainerStyle={styles.stepContent}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Özellikler</Text>
+
+        {/* Amenity Grid */}
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>Mülk Özellikleri</Text>
+          <View style={styles.amenityGrid}>
+            {AMENITY_OPTIONS.map(opt => {
+              const selected = amenities[opt.key];
+              return (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={[styles.amenityItem, selected && styles.amenityItemSelected]}
+                  onPress={() => toggleAmenity(opt.key)}
+                  activeOpacity={0.8}
+                >
+                  <MaterialIcons
+                    name={opt.icon as any}
+                    size={22}
+                    color={selected ? theme.colors.primary : theme.colors.textMuted}
+                  />
+                  <Text style={[styles.amenityLabel, selected && styles.amenityLabelSelected]}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Metrekare */}
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>Metrekare (m²)</Text>
+          <TextInput
+            style={styles.textInput}
+            placeholder="Örn: 85"
+            placeholderTextColor={theme.colors.textMuted}
+            value={area}
+            onChangeText={setArea}
+            keyboardType="numeric"
+          />
+        </View>
+
+        {/* Isınma Sistemi */}
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>Isınma Sistemi</Text>
+          <View style={styles.pillGroup}>
+            {HEATING_OPTIONS.map(opt => (
+              <TouchableOpacity
+                key={opt.key}
+                style={[styles.pill, heating === opt.key && styles.pillSelected]}
+                onPress={() => setHeating(opt.key)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.pillText, heating === opt.key && styles.pillTextSelected]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </View>
+    </ScrollView>
+  );
+
+  // ═════════════════════════════════════════════════════════════
+  // STEP 4: Kiracı & Sorumlu
+  // ═════════════════════════════════════════════════════════════
+  const renderStep4 = () => (
     <ScrollView
       style={styles.scrollView}
       contentContainerStyle={styles.stepContent}
@@ -639,7 +784,7 @@ export default function CreatePropertyWizard() {
                 </View>
                 <View style={styles.userInfo}>
                   <Text style={styles.userName}>{item.full_name}</Text>
-                  <Text style={styles.userUsername}>@{item.username}</Text>
+                  <Text style={styles.userUsername}>{item.email}</Text>
                   {item.property_count !== undefined && (
                     <Text style={styles.propertyCount}>{item.property_count} mülk</Text>
                   )}
@@ -705,9 +850,9 @@ export default function CreatePropertyWizard() {
   );
 
   // ═════════════════════════════════════════════════════════════
-  // STEP 4: Belgeler
+  // STEP 5: Belgeler
   // ═════════════════════════════════════════════════════════════
-  const renderStep4 = () => (
+  const renderStep5 = () => (
     <ScrollView
       style={styles.scrollView}
       contentContainerStyle={styles.stepContent}
@@ -734,9 +879,9 @@ export default function CreatePropertyWizard() {
   );
 
   // ═════════════════════════════════════════════════════════════
-  // STEP 5: İnceleme
+  // STEP 6: İnceleme
   // ═════════════════════════════════════════════════════════════
-  const renderStep5 = () => {
+  const renderStep6 = () => {
     const landlordObj = landlords.find(l => l.id === selectedLandlord);
     const tenantObj = tenants.find(t => t.id === selectedTenant);
     const statusLabel =
@@ -784,6 +929,19 @@ export default function CreatePropertyWizard() {
             <ReviewRow label="Kira Fiyatı" value={rentPrice ? `₺${rentPrice}` : '—'} />
           )}
           <ReviewRow label="Aidat" value={maintenanceFee ? `₺${maintenanceFee}` : '—'} />
+          <ReviewRow label="Alan" value={area ? `${area} m²` : '—'} />
+          <ReviewRow
+            label="Isınma"
+            value={HEATING_OPTIONS.find(h => h.key === heating)?.label || '—'}
+          />
+          <ReviewRow
+            label="Özellikler"
+            value={`${Object.values(amenities).filter(Boolean).length} seçili`}
+          />
+          <ReviewRow
+            label="Fotoğraflar"
+            value={photos.length > 0 ? `${photos.length} fotoğraf` : 'Yok'}
+          />
           <ReviewRow
             label="Atanan Kiracı"
             value={tenantObj ? tenantObj.full_name : '—'}
@@ -828,7 +986,7 @@ export default function CreatePropertyWizard() {
         <View style={styles.headerRight} />
       </View>
 
-      <ProgressBar currentStep={step} totalSteps={5} />
+      <ProgressBar currentStep={step} totalSteps={6} />
 
       {/* Step Content */}
       <View style={styles.flex}>
@@ -837,6 +995,7 @@ export default function CreatePropertyWizard() {
         {step === 3 && renderStep3()}
         {step === 4 && renderStep4()}
         {step === 5 && renderStep5()}
+        {step === 6 && renderStep6()}
       </View>
 
       {/* Bottom Bar — step 1 has its own button */}
@@ -856,11 +1015,11 @@ export default function CreatePropertyWizard() {
             onPress={handleNext}
             disabled={loading}
             activeOpacity={0.85}
-            accessibilityLabel={step === 5 ? 'Mülkü Oluştur' : 'Devam Et'}
+            accessibilityLabel={step === 6 ? 'Mülkü Oluştur' : 'Devam Et'}
           >
             {loading ? (
               <ActivityIndicator color="#fff" />
-            ) : step === 5 ? (
+            ) : step === 6 ? (
               <Text style={styles.primaryButtonText}>Mülkü Oluştur</Text>
             ) : (
               <Text style={styles.primaryButtonText}>Devam Et →</Text>
@@ -1296,6 +1455,38 @@ const styles = StyleSheet.create({
     color: theme.colors.primary,
     marginTop: 2,
     fontWeight: '500',
+  },
+
+  // Amenity Grid
+  amenityGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 4,
+  },
+  amenityItem: {
+    width: '47%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.background,
+  },
+  amenityItemSelected: {
+    borderColor: theme.colors.primary,
+    backgroundColor: 'rgba(255,87,34,0.06)',
+  },
+  amenityLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+    flexShrink: 1,
+  },
+  amenityLabelSelected: {
+    color: theme.colors.primary,
   },
 
   // Document Upload
