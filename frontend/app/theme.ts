@@ -58,19 +58,6 @@ export const theme = {
     white: '#FFFCF8',
     
     highlightYellow: '#FFEB3B',
-
-    stitch: {
-      primary: '#D4622B',
-      bgLight: '#FAF6F1',
-      cardBg: '#FFFCF8',
-      textBrown: '#2C1810',
-      textMuted: '#A08E80',
-      orange50: '#FFF0E8',
-      orange100: '#E8DFD5',
-      orange200: '#D6C9BC',
-      orange400: '#F39C12',
-    },
-
   },
 
   // SPACING SYSTEM

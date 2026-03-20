@@ -16,8 +16,6 @@ import { DashboardStatCard } from './DashboardStatCard';
 import CalendarWidget from './CalendarWidget';
 import DashboardMarketingSection from './DashboardMarketingSection';
 
-const c = theme.colors.stitch;
-
 const shadow = (color = '#000', opacity = 0.05, radius = 4, elevation = 2) => ({
   shadowColor: color,
   shadowOffset: { width: 0, height: 2 },
@@ -187,7 +185,7 @@ export default function DashboardScreen() {
   }, [userLoading, userData]);
 
   if (userLoading || (!userData && !userLoading)) {
-    return <View style={s.loading}><ActivityIndicator size="large" color={c.primary} /></View>;
+    return <View style={s.loading}><ActivityIndicator size="large" color={theme.colors.primary} /></View>;
   }
 
   const role = userData?.role ?? 'tenant';
@@ -195,13 +193,13 @@ export default function DashboardScreen() {
 
   return (
     <View style={s.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={c.bgLight} />
+      <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
 
       {/* ── HEADER ─────────────────────────────────────────────────────────── */}
       <View style={[s.header, { paddingTop: insets.top + 16 }]}>
         <View style={s.headerLeft}>
           <View style={s.logoBox}>
-            <MaterialIcons name="domain" size={24} color={c.cardBg} />
+            <MaterialIcons name="domain" size={24} color={theme.colors.surface} />
           </View>
           <Text style={s.headerTitle}>EstateFlow</Text>
         </View>
@@ -223,7 +221,7 @@ export default function DashboardScreen() {
       <ScrollView
         contentContainerStyle={s.scrollContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
       >
         {/* ── BANNER ───────────────────────────────────────────────────────── */}
         <Animated.View entering={FadeInDown.delay(100).duration(500)} style={s.sectionPx}>
@@ -235,7 +233,7 @@ export default function DashboardScreen() {
             <MaterialIcons
               name={role === 'agent' ? 'apartment' : 'home-work'}
               size={140}
-              color={c.primary}
+              color={theme.colors.primary}
               style={s.bannerBgIcon}
             />
           </View>
@@ -245,7 +243,7 @@ export default function DashboardScreen() {
         {role === 'agent' && (
           <View style={s.sectionPx}>
             {dataLoading ? (
-              <ActivityIndicator size="small" color={c.primary} />
+              <ActivityIndicator size="small" color={theme.colors.primary} />
             ) : (
               <View style={s.miniStatsGrid}>
                 <View style={s.miniStatCard}>
@@ -370,43 +368,43 @@ export default function DashboardScreen() {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.bgLight },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: c.bgLight },
+  container: { flex: 1, backgroundColor: theme.colors.background },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.background },
 
   // Header
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 16 },
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  logoBox: { backgroundColor: c.primary, padding: 6, borderRadius: 8 },
-  headerTitle: { fontSize: 20, fontWeight: '700', color: c.textBrown },
-  headerBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.cardBg, borderWidth: 1, borderColor: c.orange100, justifyContent: 'center', alignItems: 'center', ...shadow() },
+  logoBox: { backgroundColor: theme.colors.primary, padding: 6, borderRadius: 8 },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: theme.colors.textPrimary },
+  headerBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, justifyContent: 'center', alignItems: 'center', ...shadow() },
 
   // Bildirim paneli
   notifOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50 },
-  notifCard: { position: 'absolute', top: 90, right: 16, backgroundColor: c.cardBg, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: c.orange100, ...shadow(), width: 250 },
-  notifTitle: { fontSize: 16, fontWeight: '700', color: c.textBrown, marginBottom: 8 },
-  notifText: { fontSize: 14, color: c.textMuted },
+  notifCard: { position: 'absolute', top: 90, right: 16, backgroundColor: theme.colors.surface, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, ...shadow(), width: 250 },
+  notifTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 8 },
+  notifText: { fontSize: 14, color: theme.colors.textMuted },
 
   // Scroll
   scrollContent: { paddingBottom: 60 },
   sectionPx: { paddingHorizontal: 16, marginBottom: 24 },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: c.textBrown },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.textPrimary },
 
   // Banner
-  bannerCard: { backgroundColor: c.orange50, borderWidth: 1, borderColor: c.orange100, borderRadius: 16, padding: 24, overflow: 'hidden', position: 'relative' },
-  bannerTitle: { fontSize: 24, fontWeight: '700', color: c.textBrown, marginBottom: 4 },
-  bannerSub: { fontSize: 14, color: c.textMuted, maxWidth: '70%' },
+  bannerCard: { backgroundColor: theme.colors.primaryLight, borderWidth: 1, borderColor: theme.colors.primary, borderRadius: 16, padding: 24, overflow: 'hidden', position: 'relative' },
+  bannerTitle: { fontSize: 24, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 4 },
+  bannerSub: { fontSize: 14, color: theme.colors.textMuted, maxWidth: '70%' },
   bannerBgIcon: { position: 'absolute', right: -20, bottom: -40, opacity: 0.05 },
 
   // Agent mini istatistik kartları
   miniStatsGrid: { flexDirection: 'row', gap: 12, marginTop: 16 },
-  miniStatCard: { flex: 1, backgroundColor: c.cardBg, borderRadius: 12, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: c.orange50, ...shadow() },
-  miniStatValue: { fontSize: 18, fontWeight: '700', color: c.primary },
-  miniStatLabel: { fontSize: 10, color: c.textMuted, marginTop: 2, textTransform: 'uppercase' },
+  miniStatCard: { flex: 1, backgroundColor: theme.colors.surface, borderRadius: 12, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border, ...shadow() },
+  miniStatValue: { fontSize: 18, fontWeight: '700', color: theme.colors.primary },
+  miniStatLabel: { fontSize: 10, color: theme.colors.textMuted, marginTop: 2, textTransform: 'uppercase' },
 
   // Landlord finansal kart
   financialCard: { backgroundColor: '#14181e', borderRadius: 16, padding: 20 },
   financialLabel: { fontSize: 13, color: 'rgba(255,252,248,0.6)', fontWeight: '500' },
-  financialAmount: { fontSize: 32, color: c.primary, fontWeight: '700', marginVertical: 4 },
+  financialAmount: { fontSize: 32, color: theme.colors.primary, fontWeight: '700', marginVertical: 4 },
   financialSub: { fontSize: 12, color: 'rgba(255,252,248,0.5)' },
 
   // Landlord stat grid
