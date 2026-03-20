@@ -7,12 +7,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInRight, FadeOutLeft, FadeInDown } from 'react-native-reanimated';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 import { theme } from '../theme';
 import { tr } from '../translations';
 import { supabase } from '../../services/supabase';
 import { adminCreateUser } from '../../services/supabaseAdmin';
 import { getUserData } from '../../hooks/useUserData';
 import { StepIndicator } from '../../components/Shared/StepIndicator';
+import { uploadFileToSupabaseStorage } from '../../services/supabaseStorage';
 
 const STEP_LABELS = [
   tr.tenantWizard.step1Title,
@@ -51,9 +54,10 @@ export default function AddTenantWizard() {
   const [specialTerms, setSpecialTerms] = useState('');
 
   // Step 3 — Documents
-  const [identityUploaded, setIdentityUploaded] = useState(false);
-  const [incomeUploaded, setIncomeUploaded] = useState(false);
-  const [contractUploaded, setContractUploaded] = useState(false);
+  type DocFile = { uri: string; type: string; name: string } | null;
+  const [identityDoc, setIdentityDoc] = useState<DocFile>(null);
+  const [incomeDoc, setIncomeDoc] = useState<DocFile>(null);
+  const [contractDoc, setContractDoc] = useState<DocFile>(null);
 
   useEffect(() => {
     if (propertyId) loadProperty();
@@ -68,6 +72,52 @@ export default function AddTenantWizard() {
       if (data.rent_day) setRentDay(data.rent_day.toString());
       if (data.dues_day) setDuesDay(data.dues_day.toString());
     }
+  };
+
+  // ─── Document Picker ───────────────────────────────────────────
+  const pickDocFile = async (
+    setDoc: (d: DocFile) => void,
+    allowPdf = true
+  ) => {
+    Alert.alert('Belge Seç', 'Kaynak seçin', [
+      {
+        text: 'Fotoğraf Çek',
+        onPress: async () => {
+          const { status } = await ImagePicker.requestCameraPermissionsAsync();
+          if (status !== 'granted') { Alert.alert('İzin gerekli', 'Kamera izni verilmedi'); return; }
+          const result = await ImagePicker.launchCameraAsync({ allowsEditing: true, quality: 0.8 });
+          if (!result.canceled && result.assets[0]) {
+            const asset = result.assets[0];
+            setDoc({ uri: asset.uri, type: asset.mimeType || 'image/jpeg', name: asset.fileName || `doc-${Date.now()}.jpg` });
+          }
+        },
+      },
+      {
+        text: 'Galeriden Seç',
+        onPress: async () => {
+          const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (status !== 'granted') { Alert.alert('İzin gerekli', 'Galeri izni verilmedi'); return; }
+          const result = await ImagePicker.launchImageLibraryAsync({ allowsEditing: true, quality: 0.8 });
+          if (!result.canceled && result.assets[0]) {
+            const asset = result.assets[0];
+            setDoc({ uri: asset.uri, type: asset.mimeType || 'image/jpeg', name: asset.fileName || `doc-${Date.now()}.jpg` });
+          }
+        },
+      },
+      ...(allowPdf ? [{
+        text: 'PDF Seç',
+        onPress: async () => {
+          try {
+            const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+            if (!result.canceled && result.assets[0]) {
+              const asset = result.assets[0];
+              setDoc({ uri: asset.uri, type: 'application/pdf', name: asset.name || `doc-${Date.now()}.pdf` });
+            }
+          } catch { Alert.alert('Hata', 'Dosya seçilemedi'); }
+        },
+      }] : []),
+      { text: 'İptal', style: 'cancel' },
+    ]);
   };
 
   // ─── Validation ────────────────────────────────────────────────
@@ -131,7 +181,34 @@ export default function AddTenantWizard() {
       }).eq('id', propertyId);
 
       if (propErr) {
-        console.error('Property update error:', propErr);
+        // property update failed silently
+      }
+
+      // 3.5. Belgeleri yükle (isteğe bağlı — hata olursa sessiz geç)
+      const docUpdates: Record<string, string> = {};
+      const docList: { doc: DocFile; field: string; docType: string }[] = [
+        { doc: identityDoc, field: 'identity_doc_url', docType: 'kimlik' },
+        { doc: incomeDoc, field: 'income_doc_url', docType: 'gelir' },
+        { doc: contractDoc, field: 'contract_doc_url', docType: 'sozlesme' },
+      ];
+      for (const { doc, field, docType } of docList) {
+        if (!doc) continue;
+        try {
+          const ext = doc.name.includes('.') ? doc.name.split('.').pop() : (doc.type === 'application/pdf' ? 'pdf' : 'jpg');
+          const path = `${propertyId}/${user_id}/${docType}-${Date.now()}.${ext}`;
+          const { publicUrl } = await uploadFileToSupabaseStorage({
+            bucket: 'tenant-documents',
+            path,
+            fileUri: doc.uri,
+            contentType: doc.type,
+          });
+          docUpdates[field] = publicUrl;
+        } catch {
+          // doc upload failed silently
+        }
+      }
+      if (Object.keys(docUpdates).length > 0) {
+        await supabase.from('properties').update(docUpdates).eq('id', propertyId);
       }
 
       // 4. 12 aylık takvim etkinlikleri oluştur
@@ -177,12 +254,14 @@ export default function AddTenantWizard() {
       }
 
       if (calendarEvents.length > 0) {
-        await supabase.from('calendar_events').insert(calendarEvents);
+        const { error: calErr } = await supabase.from('calendar_events').insert(calendarEvents);
+        if (calErr) {
+          // calendar event creation failed silently
+        }
       }
 
       setShowSuccess(true);
-    } catch (error) {
-      console.error('Error:', error);
+    } catch {
       Alert.alert(tr.common.error, tr.errors.connectionFailed);
     } finally {
       setLoading(false);
@@ -427,24 +506,30 @@ export default function AddTenantWizard() {
           title={tr.tenantWizard.identityDocument}
           subtitle={tr.tenantWizard.uploadHint}
           icon="id-card-outline"
-          uploaded={identityUploaded}
-          onPress={() => setIdentityUploaded(!identityUploaded)}
+          uploaded={!!identityDoc}
+          fileName={identityDoc?.name}
+          onPress={() => pickDocFile(setIdentityDoc)}
+          onRemove={() => setIdentityDoc(null)}
         />
 
         <DocumentUploadCard
           title={tr.tenantWizard.incomeProof}
           subtitle={tr.tenantWizard.uploadHint}
           icon="document-text-outline"
-          uploaded={incomeUploaded}
-          onPress={() => setIncomeUploaded(!incomeUploaded)}
+          uploaded={!!incomeDoc}
+          fileName={incomeDoc?.name}
+          onPress={() => pickDocFile(setIncomeDoc)}
+          onRemove={() => setIncomeDoc(null)}
         />
 
         <DocumentUploadCard
           title={tr.tenantWizard.contract}
           subtitle={tr.tenantWizard.uploadHint}
           icon="newspaper-outline"
-          uploaded={contractUploaded}
-          onPress={() => setContractUploaded(!contractUploaded)}
+          uploaded={!!contractDoc}
+          fileName={contractDoc?.name}
+          onPress={() => pickDocFile(setContractDoc)}
+          onRemove={() => setContractDoc(null)}
         />
       </View>
     </Animated.View>
@@ -492,9 +577,9 @@ export default function AddTenantWizard() {
 
           <View style={[styles.reviewCard, { marginTop: 12 }]}>
             <Text style={styles.reviewCardTitle}>{tr.tenantWizard.documentsTitle}</Text>
-            <DocStatusRow label={tr.tenantWizard.identityDocument} uploaded={identityUploaded} />
-            <DocStatusRow label={tr.tenantWizard.incomeProof} uploaded={incomeUploaded} />
-            <DocStatusRow label={tr.tenantWizard.contract} uploaded={contractUploaded} />
+            <DocStatusRow label={tr.tenantWizard.identityDocument} uploaded={!!identityDoc} />
+            <DocStatusRow label={tr.tenantWizard.incomeProof} uploaded={!!incomeDoc} />
+            <DocStatusRow label={tr.tenantWizard.contract} uploaded={!!contractDoc} />
           </View>
         </View>
       </ScrollView>
@@ -554,31 +639,34 @@ export default function AddTenantWizard() {
 }
 
 // ─── Sub-components ──────────────────────────────────────────────
-function DocumentUploadCard({ title, subtitle, icon, uploaded, onPress }: {
+function DocumentUploadCard({ title, subtitle, icon, uploaded, fileName, onPress, onRemove }: {
   title: string; subtitle: string; icon: keyof typeof Ionicons.glyphMap;
-  uploaded: boolean; onPress: () => void;
+  uploaded: boolean; fileName?: string; onPress: () => void; onRemove?: () => void;
 }) {
   return (
-    <TouchableOpacity
-      style={[styles.uploadCard, uploaded && styles.uploadCardDone]}
-      onPress={onPress}
-      activeOpacity={0.7}
-    >
-      <View style={styles.uploadIcon}>
-        <Ionicons
-          name={uploaded ? 'checkmark-circle' : icon}
-          size={32}
-          color={uploaded ? theme.colors.success : theme.colors.primary}
-        />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.uploadTitle}>{title}</Text>
-        <Text style={styles.uploadSubtitle}>
-          {uploaded ? tr.tenantWizard.uploaded : subtitle}
-        </Text>
-      </View>
-      <Ionicons name="cloud-upload-outline" size={22} color={theme.colors.textMuted} />
-    </TouchableOpacity>
+    <View style={[styles.uploadCard, uploaded && styles.uploadCardDone]}>
+      <TouchableOpacity style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 }} onPress={onPress} activeOpacity={0.7}>
+        <View style={styles.uploadIcon}>
+          <Ionicons
+            name={uploaded ? 'checkmark-circle' : icon}
+            size={32}
+            color={uploaded ? theme.colors.success : theme.colors.primary}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.uploadTitle}>{title}</Text>
+          <Text style={styles.uploadSubtitle} numberOfLines={1}>
+            {uploaded && fileName ? fileName : (uploaded ? tr.tenantWizard.uploaded : subtitle)}
+          </Text>
+        </View>
+      </TouchableOpacity>
+      {uploaded && onRemove && (
+        <TouchableOpacity onPress={onRemove} style={{ padding: 4 }}>
+          <Ionicons name="close-circle" size={22} color={theme.colors.error} />
+        </TouchableOpacity>
+      )}
+      {!uploaded && <Ionicons name="cloud-upload-outline" size={22} color={theme.colors.textMuted} />}
+    </View>
   );
 }
 

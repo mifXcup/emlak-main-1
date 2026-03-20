@@ -147,16 +147,20 @@ const BANNER_SUB: Record<string, string> = {
 |-------|-----------|
 | `components/Shared/CalendarWidget.tsx` | 2x yeniden yazıldı — liste → grid → görsel revizyon |
 
-**CalendarWidget son hali (Phase 3 revizyon sonrası):**
+**CalendarWidget son hali (Phase 3 + Tasarım Revizyonu sonrası):**
 - **Header**: Sol "Takvim" başlık + subtitle / Sağ `< Mart / 2026 >` dikey dizili navigasyon
-- **Gün kısaltmaları**: PT SA ÇAR PER CU CM PA
-- **Overflow günler**: Önceki/sonraki ay günleri gri renkte gösterilir (boş hücre yok)
-- **Bugün**: Dolu koyu daire (`#14181e`) + beyaz yazı
+- **Nav butonları**: Yuvarlak arka planlı 32×32 buton (`surface2`)
+- **Gün kısaltmaları**: PT SA ÇAR PER CU CM PA — `semibold`, alt çizgi ayırıcı
+- **Overflow günler**: Önceki/sonraki ay günleri gri renkte, aynı font boyutunda
+- **Bugün**: Turuncu dolu daire (`theme.calendar.selectedDayBg` = `#D4622B`) + beyaz yazı (`selectedDayText`)
+- **Gün numaraları**: `fontSize.md` (14px) — daha okunaklı
+- **Event dot'ları**: 6×6px (eski: 4×4px)
 - **Renk haritası**: Kira=turuncu, Aidat=mavi (`reminderDay`), Sözleşme=sarı (`colors.warning`)
-- **Legend satırı**: Grid altında ● Kira ● Aidat ● Sözleşme
-- **"Yaklaşan İşlemler"** kartlı liste: ikon kutusu + başlık + mülk + kiracı adı + tarih + durum badge'i
-- **Durum badge'leri**: GECİKTİ / BUGÜN / YAKLAŞIYOR / PLANLI
+- **Legend satırı**: Ortalanmış, 8×8px dot, `textSecondary` renk
+- **"Yaklaşan İşlemler"** kartlı liste: 42×42px ikon kutusu + başlık + mülk + kiracı adı + tarih + durum badge'i
+- **Durum badge'leri**: GECİKTİ / BUGÜN / YAKLAŞIYOR / PLANLI — `fontSize.xs` (11px)
 - **"Tümünü Gör"** butonu → `router.push('/{role}/calendar')`
+- Hardcoded renk yok — tümü `theme` token'ları
 - Kiracı adı: `users!tenant_id(full_name)` join ile çekilir; tenant rolünde gizlenir
 - Supabase sadece `userId`/`role` değişince sorgulanır; ay navigasyonu `useMemo` ile anında
 - Props API değişmedi: `<CalendarWidget role="..." userId="..." />`
@@ -310,6 +314,90 @@ supabaseAdmin.from('users').select(...).eq('role', role).eq('created_by', agentI
 
 **Önemli:** `EXPO_PUBLIC_SUPABASE_SERVICE_ROLE_KEY` frontend bundle'ına gömülüyor.
 Bu sadece test/geliştirme ortamı için kabul edilebilir. Production'da backend zorunludur.
+
+---
+
+### Phase 8 — RLS Recursion Fix + Supabase MCP Entegrasyonu (Tamamlandı)
+
+**Sorun:** `users_read` policy'si `EXISTS(SELECT FROM public.users ...)` içeriyordu → kendi tablosunu sorgularken policy'yi yeniden tetikliyor → "infinite recursion detected in policy for relation users" hatası.
+
+**Çözüm:** `SECURITY DEFINER` fonksiyon pattern'i — fonksiyon RLS'yi bypass ederek çalışır.
+
+| Yapılan | Detay |
+|---------|-------|
+| `supabase/08_fix_rls_recursion.sql` | Oluşturuldu (önceki konuşma) |
+| Supabase MCP plugin | `.mcp.json` ile bağlandı (`oeptseypavycqllxfmbz`) |
+| `get_current_user_role()` fonksiyonu | `SECURITY DEFINER` + `STABLE` — tüm policy'lerde kullanılıyor |
+| Tüm RLS policy'leri yenilendi | users, properties, receipts, maintenance_requests, calendar_events — toplam 13 policy |
+
+**`get_current_user_role()` fonksiyonu:**
+```sql
+CREATE OR REPLACE FUNCTION public.get_current_user_role()
+RETURNS TEXT LANGUAGE sql SECURITY DEFINER STABLE
+SET search_path = public AS $$
+  SELECT role FROM public.users WHERE auth_id = auth.uid() LIMIT 1
+$$;
+```
+
+**Aktif policy listesi (doğrulandı):**
+- `calendar_events`: cal_read, cal_insert, cal_update
+- `maintenance_requests`: maint_read, maint_insert, maint_update
+- `properties`: props_read, props_write, props_update
+- `receipts`: receipts_read, receipts_insert, receipts_update
+- `users`: users_read
+
+---
+
+### Phase 9 — Supabase MCP ile Tam Şema + RLS Denetimi (Tamamlandı)
+
+**Amaç:** Supabase MCP plugin üzerinden tüm tabloları, constraint'leri, kolonları ve RLS politikalarını denetleyip eksikleri tamamlamak.
+
+#### Tespit Edilen ve Düzeltilen Sorunlar
+
+**1. `users.role` constraint — `'employee'` eksikti (KRİTİK)**
+- Eski: `ARRAY['admin','agent','landlord','tenant']`
+- Yeni: `ARRAY['admin','agent','landlord','tenant','employee']`
+- Etkisi: Employee oluşturma trigger + fallback insert tamamen başarısız oluyordu.
+
+**2. `properties` tablosuna 5 eksik kolon eklendi**
+| Kolon | Tip | Kullanan |
+|-------|-----|---------|
+| `contract_duration` | integer | CalendarWidget sözleşme bitiş hesabı, add-tenant |
+| `deposit_amount` | numeric | add-tenant depozito kaydı |
+| `special_terms` | text | add-tenant özel şartlar |
+| `contract_start` | date | tenant/property.tsx sözleşme başlangıcı |
+| `contract_end` | date | tenant/property.tsx sözleşme bitişi |
+
+**3. Eksik DELETE politikaları eklendi (4 tablo)**
+- `properties` → agent/employee silebilir (`edit-property.tsx` kullanıyor)
+- `receipts` → agent/employee silebilir
+- `maintenance_requests` → agent/employee silebilir
+- `calendar_events` → agent/employee silebilir
+
+**4. `users` tablosuna UPDATE politikaları eklendi**
+- `users_self_update` — kullanıcı kendi profilini güncelleyebilir
+- `users_agent_update` — agent herhangi bir kullanıcıyı güncelleyebilir
+
+**Güncel tam policy listesi:**
+- `calendar_events`: cal_read, cal_insert, cal_update, **cal_delete**
+- `maintenance_requests`: maint_read, maint_insert, maint_update, **maint_delete**
+- `properties`: props_read, props_write, props_update, **props_delete**
+- `receipts`: receipts_read, receipts_insert, receipts_update, **receipts_delete**
+- `users`: users_read, **users_self_update**, **users_agent_update**
+
+Migration adı: `full_schema_and_rls_fix`
+
+---
+
+### Phase 10 — Bug Fix: create-property.tsx Kiracı/Ev Sahibi Listesi (Tamamlandı)
+
+**Sorun:** Mülk oluşturma sihirbazı 3. adımında kiracı ve ev sahibi listeleri boş görünüyordu.
+
+**Kök Neden:** `loadTenants()` ve `loadLandlords()` `.select('id, full_name, username')` sorguluyordu. `public.users` tablosunda `username` kolonu yok (Phase 7'de `email`'e geçilmişti). Supabase `{ data: null, error }` dönünce kod sessizce `[]` set ediyordu.
+
+| Dosya | Ne Yapıldı |
+|-------|-----------|
+| `frontend/app/agent/create-property.tsx` | `UserItem.username` → `email`; `loadTenants`/`loadLandlords` select `username` → `email`; render `@{item.username}` → `{item.email}` |
 
 ---
 

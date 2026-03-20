@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { tr } from '../translations';
 import { supabase } from '../../services/supabase';
 import { theme } from '../theme';
+import { getPropertyImage } from '../../utils/propertyHelpers';
 
 const AMENITIES = [
   { icon: 'wifi', label: 'Wi-Fi' },
@@ -47,16 +48,15 @@ export default function PropertyDetailScreen() {
       setProperty(prop);
 
       if (prop.landlord_id) {
-        const { data: ll } = await supabase.from('users').select('full_name, username, phone').eq('id', prop.landlord_id).single();
+        const { data: ll } = await supabase.from('users').select('full_name, email, phone').eq('id', prop.landlord_id).single();
         setLandlord(ll);
       }
 
       if (prop.tenant_id) {
-        const { data: tn } = await supabase.from('users').select('full_name, username, phone').eq('id', prop.tenant_id).single();
+        const { data: tn } = await supabase.from('users').select('full_name, email, phone').eq('id', prop.tenant_id).single();
         setTenant(tn);
       }
-    } catch (err) {
-      console.error('Load detail error:', err);
+    } catch {
     } finally {
       setLoading(false);
     }
@@ -78,8 +78,8 @@ export default function PropertyDetailScreen() {
       await Share.share({
         message: `${property?.description || property?.address} - ₺${property?.monthly_rent?.toLocaleString('tr-TR')} / ay`,
       });
-    } catch (error) {
-      console.error(error);
+    } catch {
+      // share failed silently
     }
   };
 
@@ -121,9 +121,9 @@ export default function PropertyDetailScreen() {
   }
 
   const statusColors = getStatusStyle(property.status);
-  const heroImage = property.id % 2 === 0
-    ? 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800'
-    : 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=800';
+  const heroImage = getPropertyImage(
+    parseInt(property.id.replace(/\D/g, '').slice(0, 6) || '0', 10)
+  );
 
   return (
     <View style={s.container}>
@@ -179,19 +179,19 @@ export default function PropertyDetailScreen() {
               <Text style={s.chipVal}>{property.property_type === 'apartment' ? tr.properties.apartment : tr.properties.house}</Text>
             </View>
             <View style={s.infoChip}>
-              <MaterialIcons name="square-foot" size={24} color={theme.colors.primary} style={{ marginBottom: 4 }} />
-              <Text style={s.chipLabel}>{tr.properties.area.toUpperCase()}</Text>
-              <Text style={s.chipVal}>120 m²</Text>
-            </View>
-            <View style={s.infoChip}>
-              <MaterialIcons name="layers" size={24} color={theme.colors.primary} style={{ marginBottom: 4 }} />
-              <Text style={s.chipLabel}>{tr.properties.floor.toUpperCase()}</Text>
-              <Text style={s.chipVal}>Ara Kat</Text>
+              <MaterialIcons name="calendar-today" size={24} color={theme.colors.primary} style={{ marginBottom: 4 }} />
+              <Text style={s.chipLabel}>KİRA GÜNÜ</Text>
+              <Text style={s.chipVal}>{property.rent_day ? `Her ${property.rent_day}` : '—'}</Text>
             </View>
             <View style={s.infoChip}>
               <MaterialIcons name="payments" size={24} color={theme.colors.primary} style={{ marginBottom: 4 }} />
-              <Text style={s.chipLabel}>{tr.propertyWizard.duesAmount.toUpperCase()}</Text>
-              <Text style={s.chipVal}>₺450</Text>
+              <Text style={s.chipLabel}>AİDAT</Text>
+              <Text style={s.chipVal}>{property.dues_amount ? `₺${property.dues_amount}` : '—'}</Text>
+            </View>
+            <View style={s.infoChip}>
+              <MaterialIcons name="security" size={24} color={theme.colors.primary} style={{ marginBottom: 4 }} />
+              <Text style={s.chipLabel}>DEPOZİTO</Text>
+              <Text style={s.chipVal}>{property.deposit_amount ? `₺${property.deposit_amount}` : '—'}</Text>
             </View>
           </View>
 
@@ -221,22 +221,13 @@ export default function PropertyDetailScreen() {
             </View>
           </View>
 
-          {/* Features */}
-          <View style={s.section}>
-            <Text style={s.sectionTitle}>{tr.properties.featuredFeatures}</Text>
-            <View style={s.featureItem}>
-              <MaterialIcons name="check-circle" size={20} color={theme.colors.primary} style={{ marginTop: 2 }} />
-              <Text style={s.featureText}>Yeni nesil akıllı ev entegrasyonu mevcuttur</Text>
+          {/* Özel Koşullar */}
+          {property.special_terms ? (
+            <View style={s.section}>
+              <Text style={s.sectionTitle}>{tr.tenantWizard.specialTerms}</Text>
+              <Text style={s.aboutText}>{property.special_terms}</Text>
             </View>
-            <View style={s.featureItem}>
-              <MaterialIcons name="check-circle" size={20} color={theme.colors.primary} style={{ marginTop: 2 }} />
-              <Text style={s.featureText}>Yerden ısıtma ve ısı yalıtımı standarttır</Text>
-            </View>
-            <View style={s.featureItem}>
-              <MaterialIcons name="check-circle" size={20} color={theme.colors.primary} style={{ marginTop: 2 }} />
-              <Text style={s.featureText}>Geniş balkonlu ve köşe daire avantajı sunar</Text>
-            </View>
-          </View>
+          ) : null}
 
           {/* People Involved */}
           <View style={s.section}>
@@ -244,25 +235,45 @@ export default function PropertyDetailScreen() {
             <View style={s.peopleRow}>
               {landlord && (
                 <View style={s.personCard}>
-                  <Image source={{ uri: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=100' }} style={s.personImg} />
-                  <View>
+                  <View style={[s.personImg, { backgroundColor: theme.colors.warningLight, justifyContent: 'center', alignItems: 'center' }]}>
+                    <MaterialIcons name="home" size={24} color={theme.colors.warning} />
+                  </View>
+                  <View style={{ flex: 1 }}>
                     <Text style={s.personRole}>{tr.agent.owner.toUpperCase()}</Text>
                     <Text style={s.personName}>{landlord.full_name}</Text>
+                    {landlord.phone ? <Text style={s.personSub}>{landlord.phone}</Text> : null}
                   </View>
                 </View>
               )}
               {tenant ? (
                 <View style={s.personCard}>
-                  <Image source={{ uri: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100' }} style={s.personImg} />
-                  <View>
+                  <View style={[s.personImg, { backgroundColor: theme.colors.primaryLight, justifyContent: 'center', alignItems: 'center' }]}>
+                    <MaterialIcons name="person" size={24} color={theme.colors.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
                     <Text style={s.personRole}>{tr.agent.tenant.toUpperCase()}</Text>
                     <Text style={s.personName}>{tenant.full_name}</Text>
+                    {tenant.phone ? <Text style={s.personSub}>{tenant.phone}</Text> : null}
                   </View>
                 </View>
+              ) : canEditProperty ? (
+                <TouchableOpacity
+                  style={[s.personCard, { borderStyle: 'dashed', borderWidth: 1.5, borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight }]}
+                  onPress={() => router.push(`/agent/add-tenant?propertyId=${property.id}` as any)}
+                  activeOpacity={0.7}
+                >
+                  <View style={[s.personImg, { backgroundColor: theme.colors.primary, justifyContent: 'center', alignItems: 'center' }]}>
+                    <MaterialIcons name="person-add" size={20} color={theme.colors.textInverse} />
+                  </View>
+                  <View>
+                    <Text style={[s.personRole, { color: theme.colors.primary }]}>KİRACI</Text>
+                    <Text style={[s.personName, { color: theme.colors.primary }]}>Kiracı Ekle</Text>
+                  </View>
+                </TouchableOpacity>
               ) : (
                 <View style={s.personCard}>
                   <View style={[s.personImg, { backgroundColor: theme.colors.surface2, justifyContent: 'center', alignItems: 'center' }]}>
-                    <MaterialIcons name="person-add" size={20} color={theme.colors.textSecondary} />
+                    <MaterialIcons name="person-off" size={20} color={theme.colors.textSecondary} />
                   </View>
                   <View>
                     <Text style={s.personRole}>{tr.agent.tenant.toUpperCase()}</Text>
@@ -351,9 +362,6 @@ const s = StyleSheet.create({
   amenityIconBg: { width: 40, height: 40, borderRadius: 12, backgroundColor: theme.colors.primaryLight, justifyContent: 'center', alignItems: 'center' },
   amenityText: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
 
-  featureItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 16 },
-  featureText: { fontSize: 15, color: theme.colors.textSecondary, flex: 1, lineHeight: 22, fontWeight: '500' },
-
   peopleRow: { flexDirection: 'row', gap: 16 },
   personCard: {
     flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12,
@@ -363,6 +371,7 @@ const s = StyleSheet.create({
   personImg: { width: 48, height: 48, borderRadius: 24 },
   personRole: { fontSize: 11, fontWeight: '700', color: theme.colors.textMuted, textTransform: 'uppercase', letterSpacing: -0.5 },
   personName: { fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary, marginTop: 2 },
+  personSub: { fontSize: 12, color: theme.colors.textMuted, marginTop: 1 },
 
   mapWrapper: { height: 180, width: '100%', borderRadius: 16, overflow: 'hidden', backgroundColor: theme.colors.surface2 },
   mapImage: { width: '100%', height: '100%', opacity: 0.8 },

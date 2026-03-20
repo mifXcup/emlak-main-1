@@ -67,8 +67,7 @@ export default function MaintenanceRequestScreen() {
         .single();
 
       if (!error && data) setProperty(data);
-    } catch (error) {
-      console.error('Load property error:', error);
+    } catch {
     } finally {
       setLoadingProperty(false);
     }
@@ -155,7 +154,6 @@ export default function MaintenanceRequestScreen() {
         { text: tr.common.ok, onPress: () => router.back() },
       ]);
     } catch (error: any) {
-      console.error('Maintenance create error:', error);
       Alert.alert(tr.common.error, tr.errors.saveFailed);
     } finally {
       setLoading(false);

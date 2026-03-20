@@ -51,8 +51,7 @@ export default function LandingScreen() {
         navigateBasedOnRole(user.role);
         return;
       }
-    } catch (error) {
-      console.error('Auth check error:', error);
+    } catch {
     } finally {
       setTimeout(() => setLoading(false), 800);
     }

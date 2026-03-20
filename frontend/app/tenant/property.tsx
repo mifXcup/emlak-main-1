@@ -90,8 +90,7 @@ export default function TenantPropertyScreen() {
         maintenance_requests: maintenanceRes.count || 0,
         monthly_rent: Number(prop.monthly_rent || 0),
       });
-    } catch (error) {
-      console.error('Property load error:', error);
+    } catch {
       Alert.alert(tr.common.error, tr.errors.loadFailed);
     } finally {
       setLoading(false);

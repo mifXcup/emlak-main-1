@@ -113,8 +113,7 @@ export default function DashboardScreen() {
         .order('created_at', { ascending: false })
         .limit(5);
       if (!aErr && activities) setRecentActivities(activities);
-    } catch (error) {
-      console.error('Agent data fetch error:', error);
+    } catch {
     } finally {
       setDataLoading(false);
       setRefreshing(false);
@@ -168,8 +167,7 @@ export default function DashboardScreen() {
 
       const total = (monthlyReceipts || []).reduce((sum: number, r: any) => sum + (Number(r.amount) || 0), 0);
       setMonthlyRentTotal(total);
-    } catch (error) {
-      console.error('Landlord data fetch error:', error);
+    } catch {
     } finally {
       setDataLoading(false);
       setRefreshing(false);

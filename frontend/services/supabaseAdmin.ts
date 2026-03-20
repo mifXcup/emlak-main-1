@@ -39,16 +39,19 @@ export async function adminCreateUser(params: {
 
   const authId = authData.user.id;
 
-  // Trigger'ın public.users'a yazması için bekle
-  await new Promise(r => setTimeout(r, 800));
+  // Trigger'ın public.users'a yazması için bekle (retry loop)
+  let profile: { id: string } | null = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await new Promise(r => setTimeout(r, 500));
+    const { data } = await supabaseAdmin
+      .from('users')
+      .select('id')
+      .eq('auth_id', authId)
+      .maybeSingle();
+    if (data) { profile = data; break; }
+  }
 
-  const { data: profile } = await supabaseAdmin
-    .from('users')
-    .select('id')
-    .eq('auth_id', authId)
-    .maybeSingle();
-
-  if (profile) {
+  if (profile?.id) {
     await supabaseAdmin
       .from('users')
       .update({ created_by, phone: phone || null })

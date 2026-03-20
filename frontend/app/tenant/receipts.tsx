@@ -56,8 +56,7 @@ export default function TenantReceiptsScreen() {
         .order('created_at', { ascending: false });
 
       setReceipts(recs || []);
-    } catch (error) {
-      console.error('Load receipts error:', error);
+    } catch {
     } finally {
       setLoading(false);
     }

@@ -6,7 +6,7 @@ import { theme } from '../../app/theme';
 import { supabase } from '../../services/supabase';
 
 // ─── Types ────────────────────────────────────────────────────────
-type CalendarRole = 'agent' | 'landlord' | 'tenant';
+type CalendarRole = 'agent' | 'landlord' | 'tenant' | 'employee' | 'staff' | 'manager' | 'admin';
 type EventType = 'rent' | 'dues' | 'renewal';
 
 interface CalendarEvent {
@@ -30,7 +30,7 @@ interface PropertyRow {
   created_at: string | null;
   monthly_rent: number | null;
   dues_amount: number | null;
-  tenant_user?: { full_name: string } | null;
+  tenant_user?: { full_name: string } | { full_name: string }[] | null;
 }
 
 interface CalendarWidgetProps {
@@ -126,7 +126,8 @@ function buildMonthEvents(
       .join(' – ')
       .slice(0, 32) || prop.address || 'Mülk';
 
-    const tenantName = prop.tenant_user?.full_name ?? undefined;
+    const tenant_user_data = Array.isArray(prop.tenant_user) ? prop.tenant_user[0] : prop.tenant_user;
+    const tenantName = tenant_user_data?.full_name ?? undefined;
 
     if (prop.rent_day) {
       const day = Math.min(prop.rent_day, daysInMonth);
@@ -239,11 +240,11 @@ export default function CalendarWidget({ role, userId }: CalendarWidgetProps) {
 
       if (role === 'landlord') query = query.eq('landlord_id', userId);
       else if (role === 'tenant') query = query.eq('tenant_id', userId);
+      else if (role === 'employee') query = query.eq('agent_id', userId);
 
       const { data, error } = await query;
       if (!error && data) setRawProperties(data as PropertyRow[]);
-    } catch (err) {
-      console.error('CalendarWidget fetch error:', err);
+    } catch {
     } finally {
       setLoading(false);
     }
@@ -409,12 +410,12 @@ export default function CalendarWidget({ role, userId }: CalendarWidgetProps) {
                   <View style={s.eventCardFooter}>
                     {event.tenantName && role !== 'tenant' && (
                       <View style={s.footerItem}>
-                        <MaterialIcons name="person" size={11} color={theme.colors.textMuted} />
+                        <MaterialIcons name="person" size={13} color={theme.colors.textMuted} />
                         <Text style={s.footerText}>{event.tenantName}</Text>
                       </View>
                     )}
                     <View style={s.footerItem}>
-                      <MaterialIcons name="calendar-today" size={11} color={theme.colors.textMuted} />
+                      <MaterialIcons name="calendar-today" size={13} color={theme.colors.textMuted} />
                       <Text style={s.footerText}>{dateLabel}</Text>
                     </View>
                   </View>
@@ -433,11 +434,11 @@ const s = StyleSheet.create({
   container: {
     marginHorizontal: theme.spacing.lg,
     marginBottom: theme.spacing.xxl,
-    backgroundColor: 'rgba(255, 252, 248, 0.85)',
+    backgroundColor: theme.colors.surface,
     borderRadius: theme.borderRadius.xl,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    padding: theme.spacing.lg,
+    padding: theme.spacing.xl,
     ...theme.shadows.md,
   },
 
@@ -465,22 +466,27 @@ const s = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: theme.spacing.sm,
   },
   navBtn: {
-    padding: 2,
+    width: 32,
+    height: 32,
+    borderRadius: theme.borderRadius.round,
+    backgroundColor: theme.colors.surface2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   monthYearBox: {
     alignItems: 'center',
-    minWidth: 44,
+    minWidth: 64,
   },
   monthText: {
-    fontSize: theme.fontSize.sm,
+    fontSize: theme.fontSize.md,
     fontWeight: theme.fontWeight.bold,
     color: theme.colors.textPrimary,
   },
   yearText: {
-    fontSize: theme.fontSize.xs,
+    fontSize: theme.fontSize.sm,
     color: theme.colors.textMuted,
     fontWeight: theme.fontWeight.medium,
   },
@@ -488,14 +494,17 @@ const s = StyleSheet.create({
   // Gün adları
   dayNamesRow: {
     flexDirection: 'row',
-    marginBottom: 4,
+    marginBottom: theme.spacing.sm,
+    paddingBottom: theme.spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
   },
   dayName: {
     width: '14.285%',
     textAlign: 'center',
-    fontSize: 10,
+    fontSize: theme.fontSize.xs,
     color: theme.colors.textMuted,
-    fontWeight: theme.fontWeight.medium,
+    fontWeight: theme.fontWeight.semibold,
   },
 
   // Takvim grid
@@ -503,6 +512,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     marginBottom: theme.spacing.sm,
+    marginTop: theme.spacing.xs,
   },
   dayCell: {
     width: '14.285%',
@@ -511,40 +521,41 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   todayCell: {
-    backgroundColor: '#14181e',
-    borderRadius: 999,
+    backgroundColor: theme.calendar.selectedDayBg,
+    borderRadius: theme.borderRadius.round,
   },
   dayText: {
-    fontSize: 12,
+    fontSize: theme.fontSize.md,
     color: theme.colors.textPrimary,
     fontWeight: theme.fontWeight.medium,
   },
   todayText: {
-    color: '#FFFCF8',
+    color: theme.calendar.selectedDayText,
     fontWeight: theme.fontWeight.bold,
   },
   overflowDayText: {
-    fontSize: 12,
+    fontSize: theme.fontSize.md,
     color: theme.colors.border,
-    fontWeight: theme.fontWeight.regular,
+    fontWeight: theme.fontWeight.normal,
   },
   dotRow: {
     flexDirection: 'row',
-    gap: 2,
-    marginTop: 1,
+    gap: 3,
+    marginTop: 2,
   },
   eventDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
 
   // Legend
   legend: {
     flexDirection: 'row',
-    gap: theme.spacing.md,
+    justifyContent: 'center',
+    gap: theme.spacing.lg,
     marginBottom: theme.spacing.md,
-    paddingTop: theme.spacing.xs,
+    paddingTop: theme.spacing.sm,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
     paddingBottom: theme.spacing.sm,
@@ -554,16 +565,16 @@ const s = StyleSheet.create({
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: theme.spacing.xs,
   },
   legendDot: {
-    width: 7,
-    height: 7,
+    width: 8,
+    height: 8,
     borderRadius: 4,
   },
   legendLabel: {
-    fontSize: 11,
-    color: theme.colors.textMuted,
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.textSecondary,
     fontWeight: theme.fontWeight.medium,
   },
 
@@ -575,12 +586,12 @@ const s = StyleSheet.create({
     marginBottom: theme.spacing.sm,
   },
   sectionTitle: {
-    fontSize: theme.fontSize.sm,
+    fontSize: theme.fontSize.md,
     fontWeight: theme.fontWeight.bold,
     color: theme.colors.textPrimary,
   },
   seeAllBtn: {
-    fontSize: theme.fontSize.xs,
+    fontSize: theme.fontSize.sm,
     color: theme.colors.primary,
     fontWeight: theme.fontWeight.semibold,
   },
@@ -603,16 +614,17 @@ const s = StyleSheet.create({
   eventCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: theme.spacing.sm,
+    gap: theme.spacing.md,
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.md,
-    padding: theme.spacing.sm,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing.md,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    ...theme.shadows.sm,
   },
   eventIconBox: {
-    width: 38,
-    height: 38,
+    width: 42,
+    height: 42,
     borderRadius: theme.borderRadius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -635,12 +647,12 @@ const s = StyleSheet.create({
     flex: 1,
   },
   statusBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 3,
     borderRadius: theme.borderRadius.sm,
   },
   statusBadgeText: {
-    fontSize: 9,
+    fontSize: theme.fontSize.xs,
     fontWeight: theme.fontWeight.bold,
     letterSpacing: 0.3,
   },
@@ -657,10 +669,10 @@ const s = StyleSheet.create({
   footerItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: theme.spacing.xs,
   },
   footerText: {
-    fontSize: 10,
+    fontSize: theme.fontSize.xs,
     color: theme.colors.textMuted,
   },
 });

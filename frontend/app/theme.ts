@@ -3,9 +3,7 @@
 
 export const theme = {
   colors: {
-    // ═══════════════════════════════════════════════════════════════
     // 1. MARKA PALETİ — SICAK KURUMSAL
-    // ═══════════════════════════════════════════════════════════════
     
     // Primary (Alev Turuncu — ana marka rengi)
     primary: '#D4622B',            // Butonlar, aktif öğeler, seçili menü
@@ -22,9 +20,7 @@ export const theme = {
     dark: '#2C1810',               // Üst bar, başlıklar, koyu alanlar
     darkSecondary: '#3D2518',
 
-    // ═══════════════════════════════════════════════════════════════
     // 2. NÖTR PALET — KREM TEMELLİ
-    // ═══════════════════════════════════════════════════════════════
     
     background: '#FAF6F1',         // Ana zemin — yumuşak krem (dokulu his)
     surface: '#FFFCF8',            // Kart/Panel arka planı — krem-beyaz arası
@@ -38,9 +34,7 @@ export const theme = {
     textMuted: '#A08E80',          // Placeholder / yardım metni
     textInverse: '#FFFCF8',        // Koyu zemin üstü beyaz
 
-    // ═══════════════════════════════════════════════════════════════
     // 3. DURUM RENKLERİ
-    // ═══════════════════════════════════════════════════════════════
     
     success: '#27AE60',
     successLight: '#E8F8EE',
@@ -58,9 +52,7 @@ export const theme = {
     infoLight: '#EBF5FB',
     infoText: '#1A5276',
 
-    // ═══════════════════════════════════════════════════════════════
     // LEGACY ALIASES
-    // ═══════════════════════════════════════════════════════════════
     text: '#2C1810',
     card: '#FFFCF8',
     white: '#FFFCF8',
@@ -81,9 +73,7 @@ export const theme = {
 
   },
 
-  // ═══════════════════════════════════════════════════════════════
   // SPACING SYSTEM
-  // ═══════════════════════════════════════════════════════════════
   spacing: {
     xs: 4,
     sm: 8,
@@ -94,9 +84,7 @@ export const theme = {
     xxxl: 32,
   },
 
-  // ═══════════════════════════════════════════════════════════════
   // BORDER RADIUS
-  // ═══════════════════════════════════════════════════════════════
   borderRadius: {
     sm: 6,
     md: 10,
@@ -105,9 +93,7 @@ export const theme = {
     round: 50,
   },
 
-  // ═══════════════════════════════════════════════════════════════
   // TYPOGRAPHY
-  // ═══════════════════════════════════════════════════════════════
   fontSize: {
     xs: 11,
     sm: 12,
@@ -126,9 +112,7 @@ export const theme = {
     bold: '700' as const,
   },
 
-  // ═══════════════════════════════════════════════════════════════
   // SHADOWS — yumuşak, sıcak gölgeler
-  // ═══════════════════════════════════════════════════════════════
   shadows: {
     sm: {
       shadowColor: '#2C1810',
@@ -153,7 +137,6 @@ export const theme = {
     },
   },
 
-  // ═══════════════════════════════════════════════════════════════
   // 5. WIZARD / STEPPER STYLES
   // ═══════════════════════════════════════════════════════════════
   wizard: {
@@ -172,9 +155,7 @@ export const theme = {
     progressBarRadius: 3,
   },
 
-  // ═══════════════════════════════════════════════════════════════
   // 6. STITCH MOTION TOKENS (Reanimated)
-  // ═══════════════════════════════════════════════════════════════
   motion: {
     // Spring configs
     springDefault: { damping: 15, stiffness: 150, mass: 1 },
@@ -193,9 +174,7 @@ export const theme = {
     scaleNormal: 1,
   },
 
-  // ═══════════════════════════════════════════════════════════════
   // 7. CALENDAR COLOR TOKENS
-  // ═══════════════════════════════════════════════════════════════
   calendar: {
     rentDay: '#D4622B',
     rentDayLight: '#FFF0E8',
@@ -213,9 +192,7 @@ export const theme = {
   },
 };
 
-// ═══════════════════════════════════════════════════════════════
 // BADGE STYLES
-// ═══════════════════════════════════════════════════════════════
 export const badgeStyles = {
   pending: {
     background: theme.colors.warningLight,
@@ -249,9 +226,7 @@ export const badgeStyles = {
   },
 };
 
-// ═══════════════════════════════════════════════════════════════
 // PRIORITY BADGE STYLES
-// ═══════════════════════════════════════════════════════════════
 export const priorityStyles = {
   high: {
     background: theme.colors.errorLight,
@@ -270,9 +245,7 @@ export const priorityStyles = {
   },
 };
 
-// ═══════════════════════════════════════════════════════════════
 // DASHBOARD İKON RENKLERİ
-// ═══════════════════════════════════════════════════════════════
 export const dashboardIcons = {
   totalProperties: theme.colors.primary,       // Toplam Mülk
   occupied: theme.colors.success,              // Dolu

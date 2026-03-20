@@ -20,19 +20,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../services/supabase';
 import { theme } from '../theme';
 
-// ─── Design Tokens ───────────────────────────────────────────────
-const c = {
-  primary: '#FF5722',
-  softBrown: '#5D4037',
-  cream: '#FDFBF7',
-  cardBg: '#FFFFFF',
-  textMuted: '#5D4037',
-  border: 'rgba(93,64,55,0.08)',
-  success: '#22C55E',
-  error: '#EF4444',
-  muted: 'rgba(93,64,55,0.4)',
-};
-
 // ─── Types ───────────────────────────────────────────────────────
 type PropertyStatus = 'for-rent' | 'for-sale' | 'vacant';
 type FurnishingType = 'furnished' | 'unfurnished';
@@ -40,7 +27,7 @@ type FurnishingType = 'furnished' | 'unfurnished';
 interface UserItem {
   id: string;
   full_name: string;
-  username: string;
+  email: string;
   property_count?: number;
 }
 
@@ -135,7 +122,7 @@ export default function CreatePropertyWizard() {
     try {
       const { data } = await supabase
         .from('users')
-        .select('id, full_name, username')
+        .select('id, full_name, email')
         .eq('role', 'tenant');
       setTenants(data || []);
     } catch {
@@ -151,7 +138,7 @@ export default function CreatePropertyWizard() {
     try {
       const { data } = await supabase
         .from('users')
-        .select('id, full_name, username')
+        .select('id, full_name, email')
         .eq('role', 'landlord');
       setLandlords(data || []);
     } catch {
@@ -308,14 +295,14 @@ export default function CreatePropertyWizard() {
     >
       <View style={styles.centeredCard}>
         <View style={styles.step1IconWrapper}>
-          <MaterialIcons name="apartment" size={48} color={c.primary} />
+          <MaterialIcons name="apartment" size={48} color={theme.colors.primary} />
         </View>
         <Text style={styles.step1Title}>Mülk Adı</Text>
         <Text style={styles.step1Subtitle}>Mülkünüze akılda kalıcı bir isim verin</Text>
         <TextInput
           style={styles.step1Input}
           placeholder="Örn: Kadıköy 3+1 Daire"
-          placeholderTextColor={c.muted}
+          placeholderTextColor={theme.colors.textMuted}
           value={propertyName}
           onChangeText={setPropertyName}
           autoFocus
@@ -348,13 +335,13 @@ export default function CreatePropertyWizard() {
         {/* Address */}
         <View style={styles.fieldGroup}>
           <View style={styles.fieldLabelRow}>
-            <MaterialIcons name="location-on" size={14} color={c.muted} />
+            <MaterialIcons name="location-on" size={14} color={theme.colors.textMuted} />
             <Text style={styles.fieldLabel}>Adres</Text>
           </View>
           <TextInput
             style={styles.textInput}
             placeholder="Tam adresi girin"
-            placeholderTextColor={c.muted}
+            placeholderTextColor={theme.colors.textMuted}
             value={address}
             onChangeText={setAddress}
             multiline
@@ -368,7 +355,7 @@ export default function CreatePropertyWizard() {
             <TextInput
               style={styles.textInput}
               placeholder="Şehir"
-              placeholderTextColor={c.muted}
+              placeholderTextColor={theme.colors.textMuted}
               value={city}
               onChangeText={setCity}
             />
@@ -378,7 +365,7 @@ export default function CreatePropertyWizard() {
             <TextInput
               style={styles.textInput}
               placeholder="İlçe"
-              placeholderTextColor={c.muted}
+              placeholderTextColor={theme.colors.textMuted}
               value={district}
               onChangeText={setDistrict}
             />
@@ -469,7 +456,7 @@ export default function CreatePropertyWizard() {
               <TextInput
                 style={styles.textInput}
                 placeholder="0"
-                placeholderTextColor={c.muted}
+                placeholderTextColor={theme.colors.textMuted}
                 value={rentPrice}
                 onChangeText={setRentPrice}
                 keyboardType="numeric"
@@ -481,7 +468,7 @@ export default function CreatePropertyWizard() {
             <TextInput
               style={styles.textInput}
               placeholder="0"
-              placeholderTextColor={c.muted}
+              placeholderTextColor={theme.colors.textMuted}
               value={maintenanceFee}
               onChangeText={setMaintenanceFee}
               keyboardType="numeric"
@@ -498,7 +485,7 @@ export default function CreatePropertyWizard() {
             activeOpacity={0.8}
             accessibilityLabel="Fotoğraf Yükle"
           >
-            <MaterialIcons name="cloud-upload" size={28} color={c.primary} />
+            <MaterialIcons name="cloud-upload" size={28} color={theme.colors.primary} />
             <Text style={styles.uploadTitle}>Fotoğraf Yükle</Text>
             <Text style={styles.uploadHint}>Sürükleyip bırakın veya göz atın</Text>
           </TouchableOpacity>
@@ -540,7 +527,7 @@ export default function CreatePropertyWizard() {
       <View style={styles.card}>
         {/* Kiracı Bölümü */}
         <View style={styles.sectionHeader}>
-          <MaterialIcons name="person-outline" size={20} color={c.softBrown} />
+          <MaterialIcons name="person-outline" size={20} color={theme.colors.textSecondary} />
           <View style={styles.sectionHeaderText}>
             <Text style={styles.sectionTitle}>Kiracı</Text>
             <Text style={styles.sectionSubtitle}>Atanmış kiracı var mı?</Text>
@@ -576,7 +563,7 @@ export default function CreatePropertyWizard() {
         {tenantMode === 'assign' && (
           <View style={styles.userListContainer}>
             {loadingTenants ? (
-              <ActivityIndicator color={c.primary} style={styles.loader} />
+              <ActivityIndicator color={theme.colors.primary} style={styles.loader} />
             ) : tenants.length === 0 ? (
               <Text style={styles.emptyText}>Kayıtlı kiracı bulunamadı.</Text>
             ) : (
@@ -603,10 +590,10 @@ export default function CreatePropertyWizard() {
                     </View>
                     <View style={styles.userInfo}>
                       <Text style={styles.userName}>{item.full_name}</Text>
-                      <Text style={styles.userUsername}>@{item.username}</Text>
+                      <Text style={styles.userUsername}>{item.email}</Text>
                     </View>
                     {selectedTenant === item.id && (
-                      <MaterialIcons name="check-circle" size={22} color={c.primary} />
+                      <MaterialIcons name="check-circle" size={22} color={theme.colors.primary} />
                     )}
                   </TouchableOpacity>
                 )}
@@ -619,7 +606,7 @@ export default function CreatePropertyWizard() {
 
         {/* Ev Sahibi Bölümü */}
         <View style={styles.sectionHeader}>
-          <MaterialIcons name="business" size={20} color={c.softBrown} />
+          <MaterialIcons name="business" size={20} color={theme.colors.textSecondary} />
           <View style={styles.sectionHeaderText}>
             <Text style={styles.sectionTitle}>Ev Sahibi Seçin</Text>
             <Text style={styles.sectionSubtitle}>Zorunlu alan</Text>
@@ -627,7 +614,7 @@ export default function CreatePropertyWizard() {
         </View>
 
         {loadingLandlords ? (
-          <ActivityIndicator color={c.primary} style={styles.loader} />
+          <ActivityIndicator color={theme.colors.primary} style={styles.loader} />
         ) : landlords.length === 0 ? (
           <Text style={styles.emptyText}>Kayıtlı ev sahibi bulunamadı.</Text>
         ) : (
@@ -658,7 +645,7 @@ export default function CreatePropertyWizard() {
                   )}
                 </View>
                 {selectedLandlord === item.id && (
-                  <MaterialIcons name="check-circle" size={22} color={c.primary} />
+                  <MaterialIcons name="check-circle" size={22} color={theme.colors.primary} />
                 )}
               </TouchableOpacity>
             )}
@@ -669,7 +656,7 @@ export default function CreatePropertyWizard() {
 
         {/* Çalışan Bölümü */}
         <View style={styles.sectionHeader}>
-          <MaterialIcons name="badge" size={20} color={c.softBrown} />
+          <MaterialIcons name="badge" size={20} color={theme.colors.textSecondary} />
           <View style={styles.sectionHeaderText}>
             <Text style={styles.sectionTitle}>Çalışan Ata</Text>
             <Text style={styles.sectionSubtitle}>Sorumlu emlak personeli (Opsiyonel)</Text>
@@ -677,7 +664,7 @@ export default function CreatePropertyWizard() {
         </View>
 
         {loadingStaff ? (
-          <ActivityIndicator color={c.primary} style={styles.loader} />
+          <ActivityIndicator color={theme.colors.primary} style={styles.loader} />
         ) : staff.length === 0 ? (
           <Text style={styles.emptyText}>Kayıtlı personel bulunamadı.</Text>
         ) : (
@@ -707,7 +694,7 @@ export default function CreatePropertyWizard() {
                   <Text style={styles.userUsername}>{item.email}</Text>
                 </View>
                 {selectedStaff === item.id && (
-                  <MaterialIcons name="check-circle" size={22} color={c.primary} />
+                  <MaterialIcons name="check-circle" size={22} color={theme.colors.primary} />
                 )}
               </TouchableOpacity>
             )}
@@ -824,7 +811,7 @@ export default function CreatePropertyWizard() {
   // ═════════════════════════════════════════════════════════════
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={c.cream} />
+      <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
 
       {/* Header */}
       <View style={styles.header}>
@@ -834,7 +821,7 @@ export default function CreatePropertyWizard() {
           accessibilityLabel="Geri"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <MaterialIcons name="arrow-back" size={22} color={c.softBrown} />
+          <MaterialIcons name="arrow-back" size={22} color={theme.colors.textSecondary} />
           <Text style={styles.backBtnText}>Geri</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Yeni Mülk Oluştur</Text>
@@ -905,7 +892,7 @@ function DocumentUploadRow({
       <MaterialIcons
         name={fileName ? 'description' : 'insert-drive-file'}
         size={24}
-        color={fileName ? c.primary : c.muted}
+        color={fileName ? theme.colors.primary : theme.colors.textMuted}
       />
       <View style={styles.docInfo}>
         <Text style={[styles.docLabel, fileName ? styles.docLabelActive : null]}>
@@ -916,7 +903,7 @@ function DocumentUploadRow({
       <MaterialIcons
         name={fileName ? 'check-circle' : 'upload'}
         size={22}
-        color={fileName ? c.success : c.muted}
+        color={fileName ? theme.colors.success : theme.colors.textMuted}
       />
     </TouchableOpacity>
   );
@@ -944,7 +931,7 @@ function ReviewRow({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: c.cream,
+    backgroundColor: theme.colors.background,
   },
   flex: {
     flex: 1,
@@ -957,7 +944,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: c.cream,
+    backgroundColor: theme.colors.background,
   },
   backBtn: {
     flexDirection: 'row',
@@ -968,13 +955,13 @@ const styles = StyleSheet.create({
   },
   backBtnText: {
     fontSize: 15,
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
     fontWeight: '500',
   },
   headerTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
     textAlign: 'center',
     flex: 1,
   },
@@ -986,7 +973,7 @@ const styles = StyleSheet.create({
   progressContainer: {
     paddingHorizontal: 16,
     paddingBottom: 8,
-    backgroundColor: c.cream,
+    backgroundColor: theme.colors.background,
   },
   progressRow: {
     flexDirection: 'row',
@@ -999,23 +986,23 @@ const styles = StyleSheet.create({
   progressSegment: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: c.border,
+    backgroundColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   progressSegmentCompleted: {
-    backgroundColor: c.primary,
+    backgroundColor: theme.colors.primary,
     height: 18,
     borderRadius: 9,
   },
   progressSegmentActive: {
-    backgroundColor: c.primary,
+    backgroundColor: theme.colors.primary,
     opacity: 0.5,
     height: 6,
   },
   progressLabel: {
     fontSize: 12,
-    color: c.muted,
+    color: theme.colors.textMuted,
     textAlign: 'center',
     fontWeight: '500',
   },
@@ -1036,11 +1023,11 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   centeredCard: {
-    backgroundColor: c.cardBg,
+    backgroundColor: theme.colors.surface,
     borderRadius: 20,
     padding: 28,
     alignItems: 'center',
-    shadowColor: c.softBrown,
+    shadowColor: theme.colors.textSecondary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 16,
@@ -1058,34 +1045,34 @@ const styles = StyleSheet.create({
   step1Title: {
     fontSize: 22,
     fontWeight: '700',
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
     marginBottom: 6,
   },
   step1Subtitle: {
     fontSize: 14,
-    color: c.muted,
+    color: theme.colors.textMuted,
     marginBottom: 24,
     textAlign: 'center',
   },
   step1Input: {
     width: '100%',
-    backgroundColor: c.cream,
+    backgroundColor: theme.colors.background,
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: theme.colors.border,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
     marginBottom: 20,
   },
 
   // Card
   card: {
-    backgroundColor: c.cardBg,
+    backgroundColor: theme.colors.surface,
     borderRadius: 20,
     padding: 20,
-    shadowColor: c.softBrown,
+    shadowColor: theme.colors.textSecondary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 16,
@@ -1094,7 +1081,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
     marginBottom: 20,
   },
 
@@ -1111,18 +1098,18 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
     marginBottom: 8,
   },
   textInput: {
-    backgroundColor: c.cream,
+    backgroundColor: theme.colors.background,
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: theme.colors.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
   },
 
   // Two Col
@@ -1150,19 +1137,19 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 99,
     borderWidth: 1.5,
-    borderColor: c.border,
-    backgroundColor: c.cardBg,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
     minHeight: 44,
     justifyContent: 'center',
   },
   pillSelected: {
-    backgroundColor: c.primary,
-    borderColor: c.primary,
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
   },
   pillText: {
     fontSize: 14,
     fontWeight: '600',
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
   },
   pillTextSelected: {
     color: '#fff',
@@ -1171,7 +1158,7 @@ const styles = StyleSheet.create({
   // Upload Area
   uploadArea: {
     borderWidth: 1.5,
-    borderColor: c.primary,
+    borderColor: theme.colors.primary,
     borderStyle: 'dashed',
     borderRadius: 14,
     paddingVertical: 24,
@@ -1182,11 +1169,11 @@ const styles = StyleSheet.create({
   uploadTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: c.primary,
+    color: theme.colors.primary,
   },
   uploadHint: {
     fontSize: 12,
-    color: c.muted,
+    color: theme.colors.textMuted,
   },
 
   // Photo Row
@@ -1211,7 +1198,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: c.error,
+    backgroundColor: theme.colors.error,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1229,16 +1216,16 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
   },
   sectionSubtitle: {
     fontSize: 12,
-    color: c.muted,
+    color: theme.colors.textMuted,
     marginTop: 2,
   },
   sectionDivider: {
     height: 1,
-    backgroundColor: c.border,
+    backgroundColor: theme.colors.border,
     marginVertical: 20,
   },
 
@@ -1251,7 +1238,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 14,
-    color: c.muted,
+    color: theme.colors.textMuted,
     textAlign: 'center',
     paddingVertical: 12,
   },
@@ -1262,12 +1249,12 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: theme.colors.border,
     marginBottom: 8,
-    backgroundColor: c.cream,
+    backgroundColor: theme.colors.background,
   },
   userItemSelected: {
-    borderColor: c.primary,
+    borderColor: theme.colors.primary,
     backgroundColor: 'rgba(255,87,34,0.05)',
   },
   userAvatar: {
@@ -1282,7 +1269,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: c.primary,
+    backgroundColor: theme.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1297,16 +1284,16 @@ const styles = StyleSheet.create({
   userName: {
     fontSize: 15,
     fontWeight: '600',
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
   },
   userUsername: {
     fontSize: 12,
-    color: c.muted,
+    color: theme.colors.textMuted,
     marginTop: 1,
   },
   propertyCount: {
     fontSize: 11,
-    color: c.primary,
+    color: theme.colors.primary,
     marginTop: 2,
     fontWeight: '500',
   },
@@ -1317,11 +1304,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: theme.colors.border,
     borderStyle: 'dashed',
     borderRadius: 14,
     padding: 16,
-    backgroundColor: c.cream,
+    backgroundColor: theme.colors.background,
     minHeight: 64,
   },
   docInfo: {
@@ -1330,14 +1317,14 @@ const styles = StyleSheet.create({
   docLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
   },
   docLabelActive: {
-    color: c.primary,
+    color: theme.colors.primary,
   },
   docHint: {
     fontSize: 12,
-    color: c.muted,
+    color: theme.colors.textMuted,
     marginTop: 2,
   },
   docSpacer: {
@@ -1351,20 +1338,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: c.border,
+    borderBottomColor: theme.colors.border,
   },
   reviewRowLast: {
     borderBottomWidth: 0,
   },
   reviewLabel: {
     fontSize: 12,
-    color: c.muted,
+    color: theme.colors.textMuted,
     flex: 1,
   },
   reviewValue: {
     fontSize: 14,
     fontWeight: '700',
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
     flex: 1.5,
     textAlign: 'right',
   },
@@ -1374,16 +1361,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 99,
-    backgroundColor: c.primary,
+    backgroundColor: theme.colors.primary,
   },
   statusBadgeRent: {
-    backgroundColor: c.primary,
+    backgroundColor: theme.colors.primary,
   },
   statusBadgeSale: {
-    backgroundColor: c.softBrown,
+    backgroundColor: theme.colors.textSecondary,
   },
   statusBadgeVacant: {
-    backgroundColor: c.muted,
+    backgroundColor: theme.colors.textMuted,
   },
   statusBadgeText: {
     fontSize: 12,
@@ -1393,14 +1380,14 @@ const styles = StyleSheet.create({
 
   // Buttons
   primaryButton: {
-    backgroundColor: c.primary,
+    backgroundColor: theme.colors.primary,
     borderRadius: 14,
     paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
     minHeight: 52,
-    shadowColor: c.primary,
+    shadowColor: theme.colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,
@@ -1416,21 +1403,21 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   secondaryButton: {
-    backgroundColor: c.cardBg,
+    backgroundColor: theme.colors.surface,
     borderRadius: 14,
     paddingVertical: 16,
     paddingHorizontal: 24,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: c.softBrown,
+    borderColor: theme.colors.textSecondary,
     minHeight: 52,
     minWidth: 80,
   },
   secondaryButtonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: c.softBrown,
+    color: theme.colors.textSecondary,
   },
   buttonDisabled: {
     opacity: 0.6,
@@ -1442,8 +1429,8 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 16,
     paddingTop: 12,
-    backgroundColor: c.cream,
+    backgroundColor: theme.colors.background,
     borderTopWidth: 1,
-    borderTopColor: c.border,
+    borderTopColor: theme.colors.border,
   },
 });

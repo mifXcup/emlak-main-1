@@ -41,7 +41,7 @@ export default function ReceiptsListScreen() {
       setUserRole(user.role);
 
       let propertiesQuery = supabase.from('properties').select('id,address,city,district');
-      if (user.role === 'agent')    propertiesQuery = propertiesQuery.eq('agent_id', user.id);
+      if (user.role === 'agent' || user.role === 'employee') propertiesQuery = propertiesQuery.eq('agent_id', user.id);
       if (user.role === 'landlord') propertiesQuery = propertiesQuery.eq('landlord_id', user.id);
       if (user.role === 'tenant')   propertiesQuery = propertiesQuery.eq('tenant_id', user.id);
 
@@ -75,8 +75,7 @@ export default function ReceiptsListScreen() {
       }));
 
       setReceipts(enriched);
-    } catch (error: any) {
-      console.error('Load receipts error:', error);
+    } catch {
       Alert.alert(tr.common.error, tr.errors.loadFailed);
     } finally {
       setLoading(false);
@@ -90,7 +89,7 @@ export default function ReceiptsListScreen() {
   };
 
   // Sadece agent ve landlord onaylayabilir/reddedebilir
-  const canReview = userRole === 'agent' || userRole === 'landlord';
+  const canReview = userRole === 'agent' || userRole === 'employee' || userRole === 'landlord';
 
   const handleUpdateStatus = async (receiptId: string, status: 'approved' | 'rejected') => {
     const title = status === 'approved' ? tr.receipts.approve : tr.receipts.reject;
@@ -117,6 +116,21 @@ export default function ReceiptsListScreen() {
               .eq('id', receiptId);
 
             if (error) throw error;
+
+            // Makbuz onaylandıysa takvim etkinliğini "paid" olarak işaretle
+            if (status === 'approved') {
+              const receipt = receipts.find(r => r.id === receiptId);
+              if (receipt) {
+                await supabase
+                  .from('calendar_events')
+                  .update({ status: 'paid' })
+                  .eq('property_id', receipt.property_id)
+                  .eq('event_type', receipt.receipt_type)
+                  .gte('event_date', `${receipt.month}-01`)
+                  .lte('event_date', `${receipt.month}-31`);
+                // Hata olursa sessiz geç — receipts zaten güncellendi
+              }
+            }
 
             Alert.alert(tr.common.success, tr.receipts.receiptUploaded);
             loadReceipts();

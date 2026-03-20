@@ -118,8 +118,7 @@ export default function CalendarScreen() {
       setUserRole(user.role);
       setUserId(user.id);
       await fetchEvents(user.role, user.id);
-    } catch (error) {
-      console.error('Calendar load error:', error);
+    } catch {
     }
   };
 
@@ -163,8 +162,7 @@ export default function CalendarScreen() {
         }));
         setEvents(mapped);
       }
-    } catch (error) {
-      console.error('Fetch events error:', error);
+    } catch {
     } finally {
       setLoading(false);
       setRefreshing(false);

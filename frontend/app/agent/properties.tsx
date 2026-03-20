@@ -10,19 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../services/supabase';
 import ShimmerPlaceholder from '../../components/Shared/ShimmerPlaceholder';
 import { PROPERTY_IMAGES, getStatusLabel, formatRentDay } from '../../utils/propertyHelpers';
-
-// ═══ COLORS (matching HTML design) ═══
-const c = {
-  primary: '#FF5722',
-  softBrown: '#5D4037',
-  cream: '#FDFBF7',
-  cardBg: '#FFFFFF',
-  textMuted: '#5D4037',
-  border: 'rgba(93,64,55,0.08)',
-  badgeRented: '#FF5722',
-  badgeVacant: '#22C55E',
-  badgeMaintenance: '#F59E0B',
-};
+import { theme } from '../theme';
 
 // PROPERTY_IMAGES → utils/propertyHelpers.ts'den import ediliyor
 
@@ -81,8 +69,7 @@ export default function PropertiesListScreen() {
       } else {
         setProperties(data || []);
       }
-    } catch (err) {
-      console.error('Load properties error:', err);
+    } catch {
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -105,10 +92,10 @@ export default function PropertiesListScreen() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'occupied': return c.badgeRented;
-      case 'vacant': return c.badgeVacant;
-      case 'maintenance': return c.badgeMaintenance;
-      default: return c.textMuted;
+      case 'occupied': return theme.colors.primary;
+      case 'vacant': return theme.colors.success;
+      case 'maintenance': return theme.colors.warning;
+      default: return theme.colors.textSecondary;
     }
   };
 
@@ -139,7 +126,7 @@ export default function PropertiesListScreen() {
           {/* Rating */}
           {isOccupied && (
             <View style={s.ratingBadge}>
-              <MaterialIcons name="star" size={14} color={c.primary} />
+              <MaterialIcons name="star" size={14} color={theme.colors.primary} />
               <Text style={s.ratingText}>{(4.5 + Math.random() * 0.5).toFixed(1)}</Text>
             </View>
           )}
@@ -154,7 +141,7 @@ export default function PropertiesListScreen() {
                 {item.description || item.address}
               </Text>
               <View style={s.locationRow}>
-                <MaterialIcons name="location-on" size={14} color={c.textMuted + '99'} />
+                <MaterialIcons name="location-on" size={14} color={theme.colors.textMuted} />
                 <Text style={s.locationText}>
                   {item.city || 'Düzce'} / {item.district || 'Merkez'}
                 </Text>
@@ -176,12 +163,12 @@ export default function PropertiesListScreen() {
                 <MaterialIcons
                   name={isOccupied ? 'person' : 'person-add'}
                   size={20}
-                  color={c.softBrown + 'B3'}
+                  color={theme.colors.textSecondary}
                 />
               </View>
               <View>
                 <Text style={s.infoLabel}>KİRACI</Text>
-                <Text style={[s.infoValue, !isOccupied && { color: c.textMuted + '66' }]}>
+                <Text style={[s.infoValue, !isOccupied && { color: theme.colors.textMuted }]}>
                   {isOccupied
                     ? (item.tenant?.full_name || 'Kiracı mevcut')
                     : 'Kiracı aranıyor'}
@@ -195,7 +182,7 @@ export default function PropertiesListScreen() {
                 <MaterialIcons
                   name={isMaintenance ? 'build' : isOccupied ? 'calendar-today' : 'verified'}
                   size={20}
-                  color={c.softBrown + 'B3'}
+                  color={theme.colors.textSecondary}
                 />
               </View>
               <View>
@@ -204,9 +191,9 @@ export default function PropertiesListScreen() {
                 </Text>
                 <Text style={[
                   s.infoValue,
-                  isOccupied && { color: c.primary },
-                  !isOccupied && !isMaintenance && { color: '#22C55E' },
-                  isMaintenance && { color: c.badgeMaintenance },
+                  isOccupied && { color: theme.colors.primary },
+                  !isOccupied && !isMaintenance && { color: theme.colors.success },
+                  isMaintenance && { color: theme.colors.warning },
                 ]}>
                   {isMaintenance
                     ? 'Bakım devam ediyor'
@@ -224,11 +211,11 @@ export default function PropertiesListScreen() {
           <View style={s.bottomRow}>
             <View style={s.metaRow}>
               <View style={s.metaItem}>
-                <MaterialIcons name="square-foot" size={18} color={c.textMuted + '99'} />
+                <MaterialIcons name="square-foot" size={18} color={theme.colors.textMuted} />
                 <Text style={s.metaText}>120m²</Text>
               </View>
               <View style={s.metaItem}>
-                <MaterialIcons name="king-bed" size={18} color={c.textMuted + '99'} />
+                <MaterialIcons name="king-bed" size={18} color={theme.colors.textMuted} />
                 <Text style={s.metaText}>
                   {item.description?.includes('3+1') ? '3+1'
                     : item.description?.includes('2+1') ? '2+1' : '1+1'}
@@ -240,14 +227,14 @@ export default function PropertiesListScreen() {
               onPress={() => router.push(`/agent/property-detail?id=${item.id}` as any)}
             >
               <Text style={s.detailsBtnText}>Detaylar</Text>
-              <MaterialIcons name="keyboard-arrow-right" size={16} color={c.primary} />
+              <MaterialIcons name="keyboard-arrow-right" size={16} color={theme.colors.primary} />
             </TouchableOpacity>
             {canEditProperties && (
               <TouchableOpacity
                 style={s.editBtn}
                 onPress={() => router.push(`/agent/edit-property?id=${item.id}` as any)}
               >
-                <MaterialIcons name="edit" size={15} color={c.softBrown} />
+                <MaterialIcons name="edit" size={15} color={theme.colors.textSecondary} />
               </TouchableOpacity>
             )}
           </View>
@@ -261,23 +248,23 @@ export default function PropertiesListScreen() {
 
   return (
     <View style={s.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={c.cream} />
+      <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
 
       {/* ═══ HEADER ═══ */}
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <View style={s.headerTop}>
           <View style={s.headerLeft}>
             <TouchableOpacity onPress={() => router.back()} style={s.headerIconBtn}>
-              <MaterialIcons name="menu" size={24} color={c.softBrown} />
+              <MaterialIcons name="menu" size={24} color={theme.colors.textSecondary} />
             </TouchableOpacity>
             <Text style={s.headerTitle}>Portföy</Text>
           </View>
           <View style={s.headerRight}>
             <TouchableOpacity style={s.headerIconBtn}>
-              <MaterialIcons name="search" size={24} color={c.softBrown} />
+              <MaterialIcons name="search" size={24} color={theme.colors.textSecondary} />
             </TouchableOpacity>
             <TouchableOpacity style={s.notifBtn}>
-              <MaterialIcons name="notifications" size={22} color={c.primary} />
+              <MaterialIcons name="notifications" size={22} color={theme.colors.primary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -311,10 +298,10 @@ export default function PropertiesListScreen() {
         {/* ═══ SORT BAR ═══ */}
         <View style={s.sortBar}>
           <View style={s.sortLeft}>
-            <MaterialIcons name="sort" size={16} color={c.softBrown + '99'} />
+            <MaterialIcons name="sort" size={16} color={theme.colors.textMuted} />
             <Text style={s.sortText}>Kira Ödeme Tarihine Göre</Text>
           </View>
-          <MaterialIcons name="expand-more" size={20} color={c.softBrown + '66'} />
+          <MaterialIcons name="expand-more" size={20} color={theme.colors.textMuted} />
         </View>
       </View>
 
@@ -344,7 +331,7 @@ export default function PropertiesListScreen() {
       ) : filteredProperties.length === 0 ? (
         <View style={s.emptyContainer}>
           <View style={s.emptyIcon}>
-            <MaterialIcons name="apartment" size={48} color={c.textMuted + '66'} />
+            <MaterialIcons name="apartment" size={48} color={theme.colors.textMuted} />
           </View>
           <Text style={s.emptyText}>
             {activeFilter === 'all' ? 'Henüz mülk yok' : `${FILTERS.find(f => f.key === activeFilter)?.label} mülk bulunamadı`}
@@ -354,7 +341,7 @@ export default function PropertiesListScreen() {
           </Text>
           {activeFilter === 'all' && (
             <TouchableOpacity style={s.emptyButton} onPress={() => router.push('/agent/create-property')}>
-              <MaterialIcons name="add" size={20} color="#FFF" />
+              <MaterialIcons name="add" size={20} color={theme.colors.white} />
               <Text style={s.emptyButtonText}>Mülk Oluştur</Text>
             </TouchableOpacity>
           )}
@@ -367,7 +354,7 @@ export default function PropertiesListScreen() {
           contentContainerStyle={s.listContent}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={c.primary} />
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.primary} />
           }
         />
       )}
@@ -380,14 +367,14 @@ export default function PropertiesListScreen() {
 // ═══════════════════════════════════════════════════════════════
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.cream },
+  container: { flex: 1, backgroundColor: theme.colors.background },
 
 
   // HEADER
   header: {
-    backgroundColor: c.cream + 'CC',
+    backgroundColor: theme.colors.background,
     borderBottomWidth: 1,
-    borderBottomColor: c.border,
+    borderBottomColor: theme.colors.border,
   },
   headerTop: {
     flexDirection: 'row',
@@ -399,10 +386,10 @@ const s = StyleSheet.create({
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerIconBtn: { padding: 8 },
-  headerTitle: { fontSize: 22, fontWeight: '700', color: c.softBrown, letterSpacing: -0.5 },
+  headerTitle: { fontSize: 22, fontWeight: '700', color: theme.colors.textSecondary, letterSpacing: -0.5 },
   notifBtn: {
     width: 36, height: 36, borderRadius: 18,
-    backgroundColor: c.primary + '15',
+    backgroundColor: theme.colors.primaryLight,
     alignItems: 'center', justifyContent: 'center',
   },
 
@@ -412,23 +399,23 @@ const s = StyleSheet.create({
     height: 36,
     paddingHorizontal: 18,
     borderRadius: 9999,
-    backgroundColor: c.cardBg,
+    backgroundColor: theme.colors.surface,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: theme.colors.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
   filterChipActive: {
-    backgroundColor: c.primary,
-    borderColor: c.primary,
-    shadowColor: c.primary,
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+    shadowColor: theme.colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,
     elevation: 4,
   },
-  filterText: { fontSize: 13, fontWeight: '500', color: c.softBrown },
-  filterTextActive: { color: '#FFF', fontWeight: '600' },
+  filterText: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary },
+  filterTextActive: { color: theme.colors.white, fontWeight: '600' },
 
   // SORT
   sortBar: {
@@ -439,19 +426,19 @@ const s = StyleSheet.create({
     paddingBottom: 12,
   },
   sortLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  sortText: { fontSize: 11, fontWeight: '600', color: c.softBrown + '99', textTransform: 'uppercase', letterSpacing: 0.5 },
+  sortText: { fontSize: 11, fontWeight: '600', color: theme.colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 },
 
   // LIST
   listContent: { padding: 16, paddingBottom: 20, gap: 20 },
 
   // CARD
   card: {
-    backgroundColor: c.cardBg,
+    backgroundColor: theme.colors.surface,
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: c.border,
-    shadowColor: '#000',
+    borderColor: theme.colors.border,
+    shadowColor: theme.colors.dark,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 8,
@@ -473,14 +460,14 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 9999,
-    shadowColor: '#000',
+    shadowColor: theme.colors.dark,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 3,
   },
   statusBadgeText: {
-    color: '#FFF',
+    color: theme.colors.white,
     fontSize: 10,
     fontWeight: '700',
     textTransform: 'uppercase',
@@ -493,27 +480,27 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: theme.colors.surface,
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 8,
-    shadowColor: '#000',
+    shadowColor: theme.colors.dark,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 3,
     elevation: 2,
   },
-  ratingText: { fontSize: 12, fontWeight: '700', color: c.softBrown },
+  ratingText: { fontSize: 12, fontWeight: '700', color: theme.colors.textSecondary },
 
   // CARD CONTENT
   cardContent: { padding: 18 },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: c.softBrown, flex: 1, marginRight: 12 },
+  cardTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.textSecondary, flex: 1, marginRight: 12 },
   locationRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 4 },
-  locationText: { fontSize: 13, color: c.textMuted + '99' },
+  locationText: { fontSize: 13, color: theme.colors.textMuted },
   priceCol: { alignItems: 'flex-end' },
-  priceText: { fontSize: 20, fontWeight: '900', color: c.primary },
-  priceUnit: { fontSize: 12, fontWeight: '400', color: c.textMuted + '99' },
+  priceText: { fontSize: 20, fontWeight: '900', color: theme.colors.primary },
+  priceUnit: { fontSize: 12, fontWeight: '400', color: theme.colors.textMuted },
 
   // INFO GRID
   infoGrid: {
@@ -523,23 +510,23 @@ const s = StyleSheet.create({
     paddingVertical: 16,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: c.border,
+    borderColor: theme.colors.border,
   },
   infoItem: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   infoIcon: {
     width: 40, height: 40, borderRadius: 20,
-    backgroundColor: c.softBrown + '08',
+    backgroundColor: theme.colors.surface2,
     alignItems: 'center', justifyContent: 'center',
   },
   infoLabel: {
     fontSize: 9,
     fontWeight: '700',
-    color: c.softBrown + '66',
+    color: theme.colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 2,
   },
-  infoValue: { fontSize: 13, fontWeight: '600', color: c.softBrown },
+  infoValue: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary },
 
   // BOTTOM
   bottomRow: {
@@ -550,45 +537,45 @@ const s = StyleSheet.create({
   },
   metaRow: { flexDirection: 'row', gap: 16 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { fontSize: 13, fontWeight: '500', color: c.textMuted + '99' },
+  metaText: { fontSize: 13, fontWeight: '500', color: theme.colors.textMuted },
   detailsBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    backgroundColor: c.primary + '0D',
+    backgroundColor: theme.colors.primaryLight,
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 9999,
   },
-  detailsBtnText: { fontSize: 13, fontWeight: '700', color: c.primary },
+  detailsBtnText: { fontSize: 13, fontWeight: '700', color: theme.colors.primary },
   editBtn: {
     marginLeft: 10,
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: c.softBrown + '14',
+    backgroundColor: theme.colors.surface2,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: theme.colors.border,
   },
 
   // EMPTY
   emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
   emptyIcon: {
     width: 80, height: 80, borderRadius: 40,
-    backgroundColor: c.softBrown + '0A',
+    backgroundColor: theme.colors.surface2,
     justifyContent: 'center', alignItems: 'center', marginBottom: 16,
   },
-  emptyText: { fontSize: 18, fontWeight: '600', color: c.softBrown, marginBottom: 4 },
-  emptySubtext: { fontSize: 14, color: c.textMuted + '99', marginBottom: 24 },
+  emptyText: { fontSize: 18, fontWeight: '600', color: theme.colors.textSecondary, marginBottom: 4 },
+  emptySubtext: { fontSize: 14, color: theme.colors.textMuted, marginBottom: 24 },
   emptyButton: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: c.primary, borderRadius: 12,
+    backgroundColor: theme.colors.primary, borderRadius: 12,
     paddingVertical: 12, paddingHorizontal: 20,
-    shadowColor: c.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4,
+    shadowColor: theme.colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4,
   },
-  emptyButtonText: { color: '#FFF', fontSize: 16, fontWeight: '600' },
+  emptyButtonText: { color: theme.colors.white, fontSize: 16, fontWeight: '600' },
 
 });
 

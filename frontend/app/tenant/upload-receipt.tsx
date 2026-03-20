@@ -23,6 +23,7 @@ import { Picker } from '@react-native-picker/picker';
 import { supabase } from '../../services/supabase';
 import { uploadFileToSupabaseStorage } from '../../services/supabaseStorage';
 import { tr } from '../translations';
+import { theme } from '../theme';
 
 type UploadedDoc = {
   uri: string;
@@ -76,8 +77,7 @@ export default function UploadReceiptScreen() {
         .single();
 
       if (!error && data) setProperty(data);
-    } catch (error) {
-      console.error('Load property error:', error);
+    } catch {
     } finally {
       setLoadingProperty(false);
     }
@@ -204,7 +204,6 @@ export default function UploadReceiptScreen() {
         { text: tr.common.ok, onPress: () => router.back() },
       ]);
     } catch (error: any) {
-      console.error('Receipt upload error:', error);
       Alert.alert(tr.common.error, tr.errors.saveFailed);
     } finally {
       setLoading(false);
@@ -214,7 +213,7 @@ export default function UploadReceiptScreen() {
   if (loadingProperty) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#2563eb" />
+        <ActivityIndicator size="large" color={theme.colors.primary} />
       </View>
     );
   }
@@ -224,13 +223,13 @@ export default function UploadReceiptScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color="#ffffff" />
+            <Ionicons name="arrow-back" size={24} color={theme.colors.textPrimary} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{tr.receipts.uploadReceipt}</Text>
           <View style={{ width: 40 }} />
         </View>
         <View style={styles.emptyContainer}>
-          <Ionicons name="home-outline" size={64} color="#64748b" />
+          <Ionicons name="home-outline" size={64} color={theme.colors.textSecondary} />
           <Text style={styles.emptyText}>{tr.errors.noPropertyAssigned}</Text>
           <Text style={styles.emptySubtext}>{tr.tenant.noActiveProperty}</Text>
         </View>
@@ -240,11 +239,11 @@ export default function UploadReceiptScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0f172a" />
+      <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color="#ffffff" />
+          <Ionicons name="arrow-back" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{tr.receipts.uploadReceipt}</Text>
         <View style={{ width: 40 }} />
@@ -254,7 +253,7 @@ export default function UploadReceiptScreen() {
         <ScrollView style={styles.scrollView}>
           <View style={styles.form}>
             <View style={styles.propertyInfo}>
-              <Ionicons name="home" size={24} color="#2563eb" />
+              <Ionicons name="home" size={24} color={theme.colors.primary} />
               <View style={styles.propertyDetails}>
                 <Text style={styles.propertyAddress}>{property.address}</Text>
                 <Text style={styles.propertyCity}>{property.city}, {property.district}</Text>
@@ -263,7 +262,7 @@ export default function UploadReceiptScreen() {
 
             <Text style={styles.label}>{tr.receipts.type} *</Text>
             <View style={styles.pickerContainer}>
-              <Picker selectedValue={receiptType} onValueChange={setReceiptType} style={styles.picker} dropdownIconColor="#94a3b8">
+              <Picker selectedValue={receiptType} onValueChange={setReceiptType} style={styles.picker} dropdownIconColor={theme.colors.textMuted}>
                 <Picker.Item label={tr.receipts.rent} value="rent" />
                 <Picker.Item label={tr.receipts.dues} value="dues" />
                 <Picker.Item label={tr.receipts.other} value="other" />
@@ -271,16 +270,16 @@ export default function UploadReceiptScreen() {
             </View>
 
             <Text style={styles.label}>{tr.receipts.amount} (TL) *</Text>
-            <TextInput style={styles.input} placeholder="5000" placeholderTextColor="#64748b" value={amount} onChangeText={setAmount} keyboardType="numeric" />
+            <TextInput style={styles.input} placeholder="5000" placeholderTextColor={theme.colors.textSecondary} value={amount} onChangeText={setAmount} keyboardType="numeric" />
 
             <Text style={styles.label}>{tr.receipts.month} *</Text>
-            <TextInput style={styles.input} placeholder="YYYY-MM" placeholderTextColor="#64748b" value={month} onChangeText={setMonth} />
+            <TextInput style={styles.input} placeholder="YYYY-MM" placeholderTextColor={theme.colors.textSecondary} value={month} onChangeText={setMonth} />
 
             <Text style={styles.label}>{tr.maintenance.description}</Text>
             <TextInput
               style={[styles.input, styles.textArea]}
               placeholder="..."
-              placeholderTextColor="#64748b"
+              placeholderTextColor={theme.colors.textSecondary}
               value={notes}
               onChangeText={setNotes}
               multiline
@@ -296,33 +295,33 @@ export default function UploadReceiptScreen() {
                   <Image source={{ uri: document.uri }} style={styles.previewImage} resizeMode="cover" />
                 ) : (
                   <View style={styles.pdfPreview}>
-                    <Ionicons name="document-text" size={48} color="#2563eb" />
+                    <Ionicons name="document-text" size={48} color={theme.colors.primary} />
                     <Text style={styles.pdfName}>{document.name}</Text>
                   </View>
                 )}
                 <TouchableOpacity style={styles.removeButton} onPress={() => setDocument(null)}>
-                  <Ionicons name="close-circle" size={32} color="#ef4444" />
+                  <Ionicons name="close-circle" size={32} color={theme.colors.error} />
                 </TouchableOpacity>
               </View>
             ) : (
               <View style={styles.uploadButtons}>
                 <TouchableOpacity style={styles.uploadButton} onPress={takePhoto}>
-                  <Ionicons name="camera" size={32} color="#2563eb" />
+                  <Ionicons name="camera" size={32} color={theme.colors.primary} />
                   <Text style={styles.uploadButtonText}>{tr.receipts.takePhoto}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.uploadButton} onPress={pickImage}>
-                  <Ionicons name="images" size={32} color="#2563eb" />
+                  <Ionicons name="images" size={32} color={theme.colors.primary} />
                   <Text style={styles.uploadButtonText}>{tr.receipts.fromGallery}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.uploadButton} onPress={pickDocument}>
-                  <Ionicons name="document" size={32} color="#2563eb" />
+                  <Ionicons name="document" size={32} color={theme.colors.primary} />
                   <Text style={styles.uploadButtonText}>{tr.receipts.pickPDF}</Text>
                 </TouchableOpacity>
               </View>
             )}
 
             <TouchableOpacity style={[styles.submitButton, loading && styles.buttonDisabled]} onPress={handleUpload} disabled={loading}>
-              {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.submitButtonText}>{tr.receipts.uploadReceipt}</Text>}
+              {loading ? <ActivityIndicator color={theme.colors.textInverse} /> : <Text style={styles.submitButtonText}>{tr.receipts.uploadReceipt}</Text>}
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -332,49 +331,50 @@ export default function UploadReceiptScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0f172a' },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0f172a' },
+  container: { flex: 1, backgroundColor: theme.colors.background },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.background },
   emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
-  emptyText: { fontSize: 20, fontWeight: 'bold', color: '#ffffff', marginTop: 16 },
-  emptySubtext: { fontSize: 14, color: '#94a3b8', marginTop: 8 },
+  emptyText: { fontSize: theme.fontSize.xl, fontWeight: theme.fontWeight.bold, color: theme.colors.textPrimary, marginTop: theme.spacing.lg },
+  emptySubtext: { fontSize: theme.fontSize.md, color: theme.colors.textMuted, marginTop: theme.spacing.sm },
   header: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#1e293b',
+    paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.lg, borderBottomWidth: 1, borderBottomColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
   },
   backButton: { padding: 4 },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#ffffff' },
+  headerTitle: { fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold, color: theme.colors.textPrimary },
   content: { flex: 1 },
   scrollView: { flex: 1 },
-  form: { padding: 20 },
+  form: { padding: theme.spacing.xl },
   propertyInfo: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#1e293b', padding: 16,
-    borderRadius: 12, marginBottom: 24, borderWidth: 1, borderColor: '#2563eb',
+    flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.primaryLight, padding: theme.spacing.lg,
+    borderRadius: theme.borderRadius.lg, marginBottom: theme.spacing.xxl, borderWidth: 1, borderColor: theme.colors.primary,
   },
-  propertyDetails: { marginLeft: 12, flex: 1 },
-  propertyAddress: { fontSize: 16, fontWeight: 'bold', color: '#ffffff' },
-  propertyCity: { fontSize: 13, color: '#94a3b8', marginTop: 2 },
-  label: { fontSize: 14, fontWeight: '600', color: '#e2e8f0', marginBottom: 8, marginTop: 16 },
+  propertyDetails: { marginLeft: theme.spacing.md, flex: 1 },
+  propertyAddress: { fontSize: theme.fontSize.base, fontWeight: theme.fontWeight.bold, color: theme.colors.textPrimary },
+  propertyCity: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 },
+  label: { fontSize: theme.fontSize.md, fontWeight: theme.fontWeight.semibold, color: theme.colors.textPrimary, marginBottom: theme.spacing.sm, marginTop: theme.spacing.lg },
   input: {
-    backgroundColor: '#1e293b', borderWidth: 1, borderColor: '#334155', borderRadius: 12,
-    paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: '#ffffff',
+    backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.borderRadius.lg,
+    paddingHorizontal: theme.spacing.lg, paddingVertical: 14, fontSize: theme.fontSize.base, color: theme.colors.textPrimary,
   },
   textArea: { minHeight: 80, paddingTop: 14 },
-  pickerContainer: { backgroundColor: '#1e293b', borderWidth: 1, borderColor: '#334155', borderRadius: 12, overflow: 'hidden' },
-  picker: { color: '#ffffff', backgroundColor: 'transparent' },
+  pickerContainer: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.borderRadius.lg, overflow: 'hidden' },
+  picker: { color: theme.colors.textPrimary, backgroundColor: 'transparent' },
   uploadButtons: { flexDirection: 'row', gap: 12 },
   uploadButton: {
-    flex: 1, backgroundColor: '#1e293b', borderWidth: 2, borderColor: '#2563eb', borderStyle: 'dashed',
-    borderRadius: 12, padding: 20, alignItems: 'center', gap: 8,
+    flex: 1, backgroundColor: theme.colors.surface, borderWidth: 2, borderColor: theme.colors.primary, borderStyle: 'dashed',
+    borderRadius: theme.borderRadius.lg, padding: theme.spacing.xl, alignItems: 'center', gap: theme.spacing.sm,
   },
-  uploadButtonText: { fontSize: 12, color: '#2563eb', fontWeight: '600', textAlign: 'center' },
-  documentPreview: { position: 'relative', borderRadius: 12, overflow: 'hidden', backgroundColor: '#1e293b' },
+  uploadButtonText: { fontSize: theme.fontSize.sm, color: theme.colors.primary, fontWeight: theme.fontWeight.semibold, textAlign: 'center' },
+  documentPreview: { position: 'relative', borderRadius: theme.borderRadius.lg, overflow: 'hidden', backgroundColor: theme.colors.surface2 },
   previewImage: { width: '100%', height: 250 },
   pdfPreview: { width: '100%', height: 200, justifyContent: 'center', alignItems: 'center', gap: 12 },
-  pdfName: { fontSize: 14, color: '#e2e8f0' },
-  removeButton: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(15, 23, 42, 0.8)', borderRadius: 16 },
-  submitButton: { backgroundColor: '#2563eb', borderRadius: 12, paddingVertical: 16, alignItems: 'center', marginTop: 32 },
+  pdfName: { fontSize: theme.fontSize.md, color: theme.colors.textSecondary },
+  removeButton: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 16 },
+  submitButton: { backgroundColor: theme.colors.primary, borderRadius: theme.borderRadius.lg, paddingVertical: theme.spacing.lg, alignItems: 'center', marginTop: theme.spacing.xxxl },
   buttonDisabled: { opacity: 0.6 },
-  submitButtonText: { color: '#ffffff', fontSize: 16, fontWeight: '600' },
+  submitButtonText: { color: theme.colors.textInverse, fontSize: theme.fontSize.base, fontWeight: theme.fontWeight.semibold },
 });
 
 

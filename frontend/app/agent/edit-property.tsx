@@ -92,8 +92,7 @@ export default function EditPropertyScreen() {
       setSelectedLandlord(prop.landlord_id || '');
       setSelectedTenant(prop.tenant_id || '');
       setSelectedEmployee(prop.agent_id || '');
-    } catch (error: any) {
-      console.error('Load edit property error:', error);
+    } catch {
       Alert.alert(tr.common.error, tr.errors.loadFailed);
       router.back();
     } finally {
@@ -182,8 +181,7 @@ export default function EditPropertyScreen() {
           onPress: () => router.replace(`/agent/property-detail?id=${id}` as any),
         },
       ]);
-    } catch (error) {
-      console.error('Save property error:', error);
+    } catch {
       Alert.alert(tr.common.error, tr.errors.saveFailed);
     } finally {
       setSaving(false);
@@ -222,8 +220,7 @@ export default function EditPropertyScreen() {
           onPress: () => router.replace('/agent/properties'),
         },
       ]);
-    } catch (error) {
-      console.error('Delete property error:', error);
+    } catch {
       Alert.alert(tr.common.error, tr.errors.loadFailed);
     } finally {
       setDeleting(false);

@@ -68,8 +68,7 @@ export default function LandlordPropertiesScreen() {
       } else {
         setProperties(data || []);
       }
-    } catch (err) {
-      console.error('Load landlord properties error:', err);
+    } catch {
     } finally {
       setLoading(false);
     }

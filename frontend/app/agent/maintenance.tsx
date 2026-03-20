@@ -51,7 +51,7 @@ export default function MaintenanceListScreen() {
       const user = JSON.parse(userStr);
 
       let propertiesQuery = supabase.from('properties').select('id,address,city,district');
-      if (user.role === 'agent') propertiesQuery = propertiesQuery.eq('agent_id', user.id);
+      if (user.role === 'agent' || user.role === 'employee') propertiesQuery = propertiesQuery.eq('agent_id', user.id);
       if (user.role === 'landlord') propertiesQuery = propertiesQuery.eq('landlord_id', user.id);
       if (user.role === 'tenant') propertiesQuery = propertiesQuery.eq('tenant_id', user.id);
 
@@ -83,9 +83,8 @@ export default function MaintenanceListScreen() {
       }));
 
       setRequests(enriched);
-    } catch (error: any) {
-      console.error('Load requests error:', error);
-      Alert.alert(tr.common.error, error?.message || 'Bakım talepleri yüklenemedi');
+    } catch {
+      Alert.alert(tr.common.error, 'Bakım talepleri yüklenemedi');
     } finally {
       setLoading(false);
       setRefreshing(false);

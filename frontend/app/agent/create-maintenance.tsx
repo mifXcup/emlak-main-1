@@ -59,8 +59,7 @@ export default function AgentMaintenanceRequestScreen() {
       if (error) throw error;
       setProperties(data || []);
       if (data && data.length > 0) setSelectedPropertyId(data[0].id);
-    } catch (error) {
-      console.error('Load properties error:', error);
+    } catch {
     } finally {
       setLoadingProperties(false);
     }
@@ -148,8 +147,7 @@ export default function AgentMaintenanceRequestScreen() {
       Alert.alert(tr.common.success, tr.maintenance.requestSubmitted, [
         { text: tr.common.ok, onPress: () => router.back() },
       ]);
-    } catch (error: any) {
-      console.error('Maintenance create error:', error);
+    } catch {
       Alert.alert(tr.common.error, tr.errors.saveFailed);
     } finally {
       setLoading(false);

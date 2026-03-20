@@ -72,8 +72,7 @@ export default function LandlordPropertyDetailScreen() {
         .order('created_at', { ascending: false })
         .limit(5);
       setMaintenanceHistory(history || []);
-    } catch (err) {
-      console.error('Landlord property detail load error:', err);
+    } catch {
     } finally {
       setLoading(false);
     }
@@ -90,8 +89,8 @@ export default function LandlordPropertyDetailScreen() {
       await Share.share({
         message: `${property?.description || property?.address} - ₺${property?.monthly_rent?.toLocaleString('tr-TR')} / ay`,
       });
-    } catch (err) {
-      console.error(err);
+    } catch {
+      // share failed silently
     }
   };
 

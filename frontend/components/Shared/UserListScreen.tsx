@@ -71,8 +71,7 @@ export default function UserListScreen({ role }: Props) {
       const currentUser = await getUserData();
       const data = await adminListUsers(role, currentUser?.id);
       setUsers(data);
-    } catch (error) {
-      console.error(`Load ${role}s error:`, error);
+    } catch {
       Alert.alert(tr.common.error, tr.errors.loadFailed);
     } finally {
       setLoading(false);

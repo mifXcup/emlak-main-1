@@ -6,7 +6,16 @@
       "Bash(grep -E \"\\\\.tsx$\")",
       "Bash(grep -r \"#[0-9A-Fa-f]\\\\{3,8\\\\}\" /c/Users/user/Downloads/emlak-main-1/frontend/app --include=\"*.tsx\")",
       "Bash(find /c/Users/user/Downloads/emlak-main-1 -name \"*.py\" -type f -exec grep -l \"CREATE TABLE\\\\|users\\\\|properties\\\\|receipts\\\\|maintenance\" {})",
-      "Bash(powershell -Command \"Get-ChildItem ''C:\\\\Users\\\\senoc\\\\AppData\\\\Local\\\\Programs\\\\Python'' -ErrorAction SilentlyContinue; Get-ChildItem ''C:\\\\Python*'' -ErrorAction SilentlyContinue; Get-ChildItem ''C:\\\\Program Files\\\\Python*'' -ErrorAction SilentlyContinue\")"
+      "Bash(powershell -Command \"Get-ChildItem ''C:\\\\Users\\\\senoc\\\\AppData\\\\Local\\\\Programs\\\\Python'' -ErrorAction SilentlyContinue; Get-ChildItem ''C:\\\\Python*'' -ErrorAction SilentlyContinue; Get-ChildItem ''C:\\\\Program Files\\\\Python*'' -ErrorAction SilentlyContinue\")",
+      "Bash(ls /c/Users/senoc/Desktop/emlak-main-1-master/frontend/.env*)",
+      "Bash(grep -n \"role === ''agent''\\\\|role === ''employee''\" c:/Users/senoc/Desktop/emlak-main-1-master/frontend/components/Shared/CalendarWidget.tsx)",
+      "Bash(npx supabase:*)",
+      "mcp__plugin_supabase_supabase__apply_migration",
+      "mcp__plugin_supabase_supabase__execute_sql",
+      "mcp__plugin_supabase_supabase__list_projects"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "supabase"
+  ]
 }

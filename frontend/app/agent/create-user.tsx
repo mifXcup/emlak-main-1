@@ -73,9 +73,8 @@ export default function CreateUserScreen() {
       });
 
       setShowSuccess(true);
-    } catch (error: any) {
-      console.error('Create user error:', error);
-      Alert.alert(tr.common.error, error.message || tr.errors.loadFailed);
+    } catch {
+      Alert.alert(tr.common.error, tr.errors.loadFailed);
     } finally {
       setLoading(false);
     }
@@ -317,4 +316,3 @@ const styles = StyleSheet.create({
   },
   successBtnText: { color: theme.colors.textInverse, fontSize: 18, fontWeight: '700' },
 });
-
