@@ -1,0 +1,3 @@
+ALTER TABLE public.users
+  ADD COLUMN IF NOT EXISTS city TEXT,
+  ADD COLUMN IF NOT EXISTS district TEXT;
