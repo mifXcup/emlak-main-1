@@ -1,40 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View,
+  ActivityIndicator,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-  StatusBar,
-  ScrollView,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import BrandLockup from '../components/Shared/BrandLockup';
+import { brand, landingHighlights, landingProof, landingRoles, publicSurface } from './brand';
 import { createThemedStyles, useAppTheme } from './theme';
 import { isSupabaseConfigured, supabaseConfigurationErrorMessage } from '../services/supabase';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
-
-const ADVANTAGES: { icon: IconName; title: string; desc: string }[] = [
-  { icon: 'analytics-outline',        title: 'Kolay Takip',       desc: 'Tüm mülklerinizi tek yerden yönetin' },
-  { icon: 'shield-checkmark-outline', title: 'Güvenli Ödeme',     desc: 'Kira makbuzlarınız güvende' },
-  { icon: 'notifications-outline',    title: 'Anlık Bildirim',    desc: 'Önemli tarihleri asla kaçırmayın' },
-];
-
-const TESTIMONIALS: { name: string; role: string; text: string }[] = [
-  { name: 'Ahmet Y.', role: 'Ev Sahibi', text: 'Mülklerimi takip etmek çok kolaylaştı.' },
-  { name: 'Selin K.', role: 'Kiracı',    text: 'Arıza bildirimim anında iletildi.' },
-];
-
-const SERVICES: { icon: IconName; label: string }[] = [
-  { icon: 'business-outline',  label: 'Mülk Yönetimi' },
-  { icon: 'receipt-outline',   label: 'Kira Takibi' },
-  { icon: 'construct-outline', label: 'Bakım & Arıza' },
-  { icon: 'document-outline',  label: 'Sözleşme & Belgeler' },
-];
 
 export default function LandingScreen() {
   const [loading, setLoading] = useState(true);
@@ -42,8 +26,8 @@ export default function LandingScreen() {
   const styles = useStyles();
 
   useEffect(() => {
-    checkExistingAuth();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    void checkExistingAuth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const checkExistingAuth = async () => {
@@ -60,8 +44,9 @@ export default function LandingScreen() {
         return;
       }
     } catch {
+      // Public surface should fail open if local session parsing breaks.
     } finally {
-      setTimeout(() => setLoading(false), 800);
+      setTimeout(() => setLoading(false), 420);
     }
   };
 
@@ -88,10 +73,11 @@ export default function LandingScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <Animated.View entering={FadeInDown.duration(800)} style={styles.loadingLogoCircle}>
-          <Ionicons name="home" size={48} color={theme.colors.textInverse} />
-        </Animated.View>
-        <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: theme.spacing.xl }} />
+        <View style={styles.loadingOrb} />
+        <BrandLockup variant="mark" size="hero" align="center" />
+        <Text style={styles.loadingWordmark}>{brand.appName}</Text>
+        <Text style={styles.loadingSubtitle}>{brand.shortTitle}</Text>
+        <ActivityIndicator size="large" color={theme.colors.primary} style={styles.loadingSpinner} />
       </View>
     );
   }
@@ -99,314 +85,451 @@ export default function LandingScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {/* HERO */}
-        <Animated.View entering={FadeInDown.delay(100).duration(700)} style={styles.heroSection}>
-          <View style={styles.logoCircle}>
-            <Ionicons name="home" size={48} color={theme.colors.textInverse} />
-          </View>
-          <Text style={styles.appName}>Estatesy</Text>
-          <Text style={styles.tagline}>Mülk yönetimi artık çok daha kolay</Text>
-        </Animated.View>
-
-        {/* AVANTAJLAR */}
-        <Animated.View entering={FadeInUp.delay(200).duration(700)} style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>Neden Estatesy?</Text>
-          <View style={styles.cardsRow}>
-            {ADVANTAGES.map((item) => (
-              <View key={item.title} style={styles.advantageCard}>
-                <View style={styles.advantageIconWrap}>
-                  <Ionicons name={item.icon} size={26} color={theme.colors.primary} />
-                </View>
-                <Text style={styles.advantageTitle}>{item.title}</Text>
-                <Text style={styles.advantageDesc}>{item.desc}</Text>
-              </View>
-            ))}
-          </View>
-        </Animated.View>
-
-        {/* MUTLU MÜŞTERİLER */}
-        <Animated.View entering={FadeInUp.delay(300).duration(700)} style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>Kullanıcılarımız Ne Diyor?</Text>
-          {TESTIMONIALS.map((item) => (
-            <View key={item.name} style={styles.testimonialCard}>
-              <View style={styles.testimonialHeader}>
-                <View style={styles.testimonialAvatar}>
-                  <Text style={styles.testimonialInitial}>{item.name.charAt(0)}</Text>
-                </View>
-                <View>
-                  <Text style={styles.testimonialName}>{item.name}</Text>
-                  <Text style={styles.testimonialRole}>{item.role}</Text>
-                </View>
-              </View>
-              <Text style={styles.testimonialText}>{item.text}</Text>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <Animated.View entering={FadeInDown.duration(480)} style={styles.heroShell}>
+          <View style={styles.heroGlowLarge} />
+          <View style={styles.heroGlowSmall} />
+          <View style={styles.heroCard}>
+            <View style={styles.heroBadge}>
+              <Text style={styles.heroBadgeText}>{brand.heroEyebrow}</Text>
             </View>
-          ))}
+            <BrandLockup size="hero" variant="logo" showSubtitle align="left" />
+            <Text style={styles.heroTitle}>{brand.heroTitle}</Text>
+            <Text style={styles.heroSubtitle}>{brand.heroSubtitle}</Text>
+
+            <View style={styles.proofChipRow}>
+              {landingProof.map((item) => (
+                <View key={item.label} style={styles.proofChip}>
+                  <Text style={styles.proofChipLabel}>{item.label}</Text>
+                  <Text style={styles.proofChipValue}>{item.value}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
         </Animated.View>
 
-        {/* HİZMETLER */}
-        <Animated.View entering={FadeInUp.delay(400).duration(700)} style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>Hizmetlerimiz</Text>
-          <View style={styles.servicesGrid}>
-            {SERVICES.map((item) => (
-              <View key={item.label} style={styles.serviceItem}>
-                <View style={styles.serviceIconWrap}>
-                  <Ionicons name={item.icon} size={24} color={theme.colors.primary} />
-                </View>
-                <Text style={styles.serviceLabel}>{item.label}</Text>
-              </View>
+        <Animated.View entering={FadeInUp.delay(90).duration(480)} style={styles.section}>
+          <Text style={styles.sectionEyebrow}>Neyi toparlar?</Text>
+          <Text style={styles.sectionTitle}>
+            Günlük mülk operasyonları için daha net bir başlangıç katmanı.
+          </Text>
+          <View style={styles.cardList}>
+            {landingHighlights.map((item) => (
+              <InfoCard
+                key={item.title}
+                icon={item.icon}
+                title={item.title}
+                description={item.description}
+              />
             ))}
           </View>
         </Animated.View>
 
-        {/* GİRİŞ YAP BUTONU */}
-        <Animated.View entering={FadeInUp.delay(500).duration(700)} style={styles.ctaContainer}>
+        <Animated.View entering={FadeInUp.delay(140).duration(480)} style={styles.section}>
+          <Text style={styles.sectionEyebrow}>Kimler için?</Text>
+          <View style={styles.roleGrid}>
+            {landingRoles.map((item) => (
+              <RoleCard
+                key={item.title}
+                icon={item.icon}
+                title={item.title}
+                description={item.description}
+              />
+            ))}
+          </View>
+        </Animated.View>
+
+        <Animated.View entering={FadeInUp.delay(180).duration(480)} style={styles.section}>
+          <View style={styles.readinessPanel}>
+            <Text style={styles.readinessTitle}>Evimos neyi görünür kılar?</Text>
+            <Text style={styles.readinessBody}>
+              Hangi kayıt bekliyor, hangi talep kapanıyor ve hangi kullanıcı hangi aşamada, public
+              yüzeyden itibaren aynı tasarım dili içinde anlaşılır hale gelir.
+            </Text>
+            <View style={styles.readinessList}>
+              {landingProof.map((item) => (
+                <View key={item.label} style={styles.readinessRow}>
+                  <Ionicons name="checkmark-circle" size={18} color={theme.colors.textInverse} />
+                  <View style={styles.readinessCopy}>
+                    <Text style={styles.readinessLabel}>{item.label}</Text>
+                    <Text style={styles.readinessValue}>{item.value}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+        </Animated.View>
+
+        <Animated.View entering={FadeInUp.delay(220).duration(480)} style={styles.ctaSection}>
           {!isSupabaseConfigured && supabaseConfigurationErrorMessage ? (
-            <View style={styles.configWarningCard}>
+            <View style={styles.warningCard}>
               <Ionicons name="warning-outline" size={20} color={theme.colors.warningText} />
-              <Text style={styles.configWarningText}>{supabaseConfigurationErrorMessage}</Text>
+              <Text style={styles.warningText}>{supabaseConfigurationErrorMessage}</Text>
             </View>
           ) : null}
+
           <TouchableOpacity
-            style={[styles.ctaButton, !isSupabaseConfigured && styles.ctaButtonDisabled]}
+            style={[styles.primaryButton, !isSupabaseConfigured && styles.primaryButtonDisabled]}
             onPress={() => router.push('/login')}
             disabled={!isSupabaseConfigured}
-            activeOpacity={0.85}
-            accessibilityLabel="Giriş Yap"
+            activeOpacity={0.9}
+            accessibilityLabel="Giriş ekranına git"
             accessibilityRole="button"
           >
-            <Text style={styles.ctaText}>Giriş Yap</Text>
+            <Text style={styles.primaryButtonText}>Giriş Yap</Text>
             <Ionicons name="arrow-forward" size={20} color={theme.colors.textInverse} />
           </TouchableOpacity>
+          <Text style={styles.ctaFootnote}>{brand.loginHelper}</Text>
         </Animated.View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const useStyles = createThemedStyles((theme) => StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  scrollContent: {
-    paddingBottom: theme.spacing.xxxl,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: theme.colors.background,
-  },
-  loadingLogoCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: theme.borderRadius.round,
-    backgroundColor: theme.colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+function InfoCard({
+  icon,
+  title,
+  description,
+}: {
+  icon: IconName;
+  title: string;
+  description: string;
+}) {
+  const theme = useAppTheme();
+  const styles = useStyles();
 
-  // HERO
-  heroSection: {
-    alignItems: 'center',
-    paddingTop: theme.spacing.xxxl,
-    paddingBottom: theme.spacing.xxl,
-    paddingHorizontal: theme.spacing.xl,
-  },
-  logoCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: theme.borderRadius.round,
-    backgroundColor: theme.colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: theme.spacing.lg,
-    ...theme.shadows.lg,
-  },
-  appName: {
-    fontSize: theme.fontSize.xxxl,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.textPrimary,
-    letterSpacing: 1,
-    marginBottom: theme.spacing.sm,
-  },
-  tagline: {
-    fontSize: theme.fontSize.base,
-    color: theme.colors.textSecondary,
-    fontWeight: theme.fontWeight.medium,
-    textAlign: 'center',
-  },
+  return (
+    <View style={styles.infoCard}>
+      <View style={styles.infoIconWrap}>
+        <Ionicons name={icon} size={22} color={theme.colors.primary} />
+      </View>
+      <View style={styles.infoCopy}>
+        <Text style={styles.infoTitle}>{title}</Text>
+        <Text style={styles.infoDescription}>{description}</Text>
+      </View>
+    </View>
+  );
+}
 
-  // SECTIONS
-  sectionContainer: {
-    paddingHorizontal: theme.spacing.xl,
-    marginBottom: theme.spacing.xxl,
-  },
-  sectionTitle: {
-    fontSize: theme.fontSize.xl,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.lg,
-  },
+function RoleCard({
+  icon,
+  title,
+  description,
+}: {
+  icon: IconName;
+  title: string;
+  description: string;
+}) {
+  const theme = useAppTheme();
+  const styles = useStyles();
 
-  // ADVANTAGES
-  cardsRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.md,
-  },
-  advantageCard: {
-    flex: 1,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing.md,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadows.sm,
-  },
-  advantageIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: theme.borderRadius.round,
-    backgroundColor: theme.colors.primaryLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: theme.spacing.sm,
-  },
-  advantageTitle: {
-    fontSize: theme.fontSize.sm,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.xs,
-    textAlign: 'center',
-  },
-  advantageDesc: {
-    fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 16,
-  },
+  return (
+    <View style={styles.roleCard}>
+      <View style={styles.roleIconWrap}>
+        <Ionicons name={icon} size={20} color={theme.colors.primary} />
+      </View>
+      <Text style={styles.roleTitle}>{title}</Text>
+      <Text style={styles.roleDescription}>{description}</Text>
+    </View>
+  );
+}
 
-  // TESTIMONIALS
-  testimonialCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing.lg,
-    marginBottom: theme.spacing.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadows.sm,
-  },
-  testimonialHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: theme.spacing.md,
-    gap: theme.spacing.md,
-  },
-  testimonialAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: theme.borderRadius.round,
-    backgroundColor: theme.colors.primaryLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  testimonialInitial: {
-    fontSize: theme.fontSize.base,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.primary,
-  },
-  testimonialName: {
-    fontSize: theme.fontSize.md,
-    fontWeight: theme.fontWeight.semibold,
-    color: theme.colors.textPrimary,
-  },
-  testimonialRole: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.textMuted,
-  },
-  testimonialText: {
-    fontSize: theme.fontSize.md,
-    color: theme.colors.textSecondary,
-    lineHeight: 22,
-  },
-
-  // SERVICES
-  servicesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing.md,
-  },
-  serviceItem: {
-    width: '47%',
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadows.sm,
-  },
-  serviceIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: theme.borderRadius.md,
-    backgroundColor: theme.colors.primaryLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  serviceLabel: {
-    flex: 1,
-    fontSize: theme.fontSize.sm,
-    fontWeight: theme.fontWeight.semibold,
-    color: theme.colors.textPrimary,
-  },
-
-  // CTA
-  ctaContainer: {
-    paddingHorizontal: theme.spacing.xl,
-    marginTop: theme.spacing.sm,
-  },
-  configWarningCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: theme.spacing.sm,
-    backgroundColor: theme.colors.warningLight,
-    borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing.md,
-    marginBottom: theme.spacing.md,
-  },
-  configWarningText: {
-    flex: 1,
-    fontSize: theme.fontSize.sm,
-    lineHeight: 18,
-    fontWeight: theme.fontWeight.semibold,
-    color: theme.colors.warningText,
-  },
-  ctaButton: {
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.borderRadius.xl,
-    paddingVertical: theme.spacing.lg,
-    paddingHorizontal: theme.spacing.xxl,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.sm,
-    ...theme.shadows.md,
-  },
-  ctaButtonDisabled: {
-    opacity: 0.55,
-  },
-  ctaText: {
-    fontSize: theme.fontSize.base,
-    fontWeight: theme.fontWeight.bold,
-    color: theme.colors.textInverse,
-    letterSpacing: 0.5,
-  },
-}));
+const useStyles = createThemedStyles((theme) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    scrollContent: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.xxxl + theme.spacing.xl,
+      gap: theme.spacing.xl,
+    },
+    loadingContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.colors.background,
+      gap: theme.spacing.sm,
+    },
+    loadingOrb: {
+      position: 'absolute',
+      width: 280,
+      height: 280,
+      borderRadius: 140,
+      backgroundColor: publicSurface.heroTint,
+    },
+    loadingWordmark: {
+      fontSize: 30,
+      fontWeight: theme.fontWeight.bold,
+      color: theme.colors.primary,
+      letterSpacing: 0.5,
+      marginTop: theme.spacing.md,
+    },
+    loadingSubtitle: {
+      fontSize: theme.fontSize.sm,
+      color: publicSurface.warmText,
+      fontWeight: theme.fontWeight.semibold,
+      letterSpacing: 1.2,
+      textTransform: 'uppercase',
+    },
+    loadingSpinner: {
+      marginTop: theme.spacing.lg,
+    },
+    heroShell: {
+      position: 'relative',
+    },
+    heroGlowLarge: {
+      position: 'absolute',
+      top: 24,
+      right: 0,
+      width: 170,
+      height: 170,
+      borderRadius: 85,
+      backgroundColor: publicSurface.heroTint,
+    },
+    heroGlowSmall: {
+      position: 'absolute',
+      left: 12,
+      bottom: 22,
+      width: 88,
+      height: 88,
+      borderRadius: 44,
+      backgroundColor: publicSurface.accentSoft,
+      opacity: 0.85,
+    },
+    heroCard: {
+      backgroundColor: publicSurface.heroPanel,
+      borderRadius: theme.borderRadius.xl + 10,
+      borderWidth: 1,
+      borderColor: publicSurface.panelBorder,
+      paddingHorizontal: theme.spacing.xl,
+      paddingTop: theme.spacing.xl,
+      paddingBottom: theme.spacing.xxl,
+      gap: theme.spacing.lg,
+      overflow: 'hidden',
+      ...theme.shadows.lg,
+    },
+    heroBadge: {
+      alignSelf: 'flex-start',
+      backgroundColor: publicSurface.chipBg,
+      borderRadius: 999,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+    },
+    heroBadgeText: {
+      fontSize: theme.fontSize.sm,
+      color: publicSurface.chipText,
+      fontWeight: theme.fontWeight.semibold,
+    },
+    heroTitle: {
+      fontSize: 30,
+      lineHeight: 38,
+      color: theme.colors.textPrimary,
+      fontWeight: theme.fontWeight.bold,
+      maxWidth: 320,
+    },
+    heroSubtitle: {
+      fontSize: theme.fontSize.base,
+      lineHeight: 24,
+      color: theme.colors.textSecondary,
+      maxWidth: 330,
+    },
+    proofChipRow: {
+      gap: theme.spacing.md,
+    },
+    proofChip: {
+      backgroundColor: publicSurface.panel,
+      borderRadius: theme.borderRadius.lg,
+      borderWidth: 1,
+      borderColor: publicSurface.panelBorder,
+      padding: theme.spacing.md,
+      gap: theme.spacing.xs,
+    },
+    proofChipLabel: {
+      fontSize: theme.fontSize.sm,
+      color: publicSurface.warmText,
+      fontWeight: theme.fontWeight.semibold,
+    },
+    proofChipValue: {
+      fontSize: theme.fontSize.md,
+      lineHeight: 20,
+      color: theme.colors.textPrimary,
+      fontWeight: theme.fontWeight.medium,
+    },
+    section: {
+      gap: theme.spacing.md,
+    },
+    sectionEyebrow: {
+      fontSize: theme.fontSize.sm,
+      color: publicSurface.warmText,
+      fontWeight: theme.fontWeight.semibold,
+      textTransform: 'uppercase',
+      letterSpacing: 0.8,
+    },
+    sectionTitle: {
+      fontSize: 24,
+      lineHeight: 30,
+      color: theme.colors.textPrimary,
+      fontWeight: theme.fontWeight.bold,
+      maxWidth: 330,
+    },
+    cardList: {
+      gap: theme.spacing.md,
+    },
+    infoCard: {
+      flexDirection: 'row',
+      gap: theme.spacing.md,
+      alignItems: 'flex-start',
+      backgroundColor: publicSurface.panel,
+      borderRadius: theme.borderRadius.xl,
+      borderWidth: 1,
+      borderColor: publicSurface.panelBorder,
+      padding: theme.spacing.lg,
+      ...theme.shadows.sm,
+    },
+    infoIconWrap: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      backgroundColor: publicSurface.chipBg,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    infoCopy: {
+      flex: 1,
+      gap: theme.spacing.xs,
+    },
+    infoTitle: {
+      fontSize: theme.fontSize.lg,
+      color: theme.colors.textPrimary,
+      fontWeight: theme.fontWeight.semibold,
+    },
+    infoDescription: {
+      fontSize: theme.fontSize.md,
+      lineHeight: 21,
+      color: theme.colors.textSecondary,
+    },
+    roleGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: theme.spacing.md,
+    },
+    roleCard: {
+      width: '47%',
+      backgroundColor: publicSurface.panel,
+      borderRadius: theme.borderRadius.xl,
+      borderWidth: 1,
+      borderColor: publicSurface.panelBorder,
+      padding: theme.spacing.lg,
+      gap: theme.spacing.sm,
+      ...theme.shadows.sm,
+    },
+    roleIconWrap: {
+      width: 40,
+      height: 40,
+      borderRadius: theme.borderRadius.md,
+      backgroundColor: publicSurface.chipBg,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    roleTitle: {
+      fontSize: theme.fontSize.md,
+      color: theme.colors.textPrimary,
+      fontWeight: theme.fontWeight.semibold,
+    },
+    roleDescription: {
+      fontSize: theme.fontSize.sm,
+      lineHeight: 19,
+      color: theme.colors.textSecondary,
+    },
+    readinessPanel: {
+      backgroundColor: theme.colors.primary,
+      borderRadius: theme.borderRadius.xl + 8,
+      padding: theme.spacing.xl,
+      gap: theme.spacing.lg,
+    },
+    readinessTitle: {
+      fontSize: 24,
+      lineHeight: 30,
+      color: theme.colors.textInverse,
+      fontWeight: theme.fontWeight.bold,
+      maxWidth: 280,
+    },
+    readinessBody: {
+      fontSize: theme.fontSize.md,
+      lineHeight: 22,
+      color: 'rgba(255,255,255,0.84)',
+    },
+    readinessList: {
+      gap: theme.spacing.md,
+    },
+    readinessRow: {
+      flexDirection: 'row',
+      gap: theme.spacing.sm,
+      alignItems: 'flex-start',
+    },
+    readinessCopy: {
+      flex: 1,
+      gap: 2,
+    },
+    readinessLabel: {
+      fontSize: theme.fontSize.sm,
+      color: 'rgba(255,255,255,0.72)',
+      fontWeight: theme.fontWeight.semibold,
+    },
+    readinessValue: {
+      fontSize: theme.fontSize.md,
+      lineHeight: 21,
+      color: theme.colors.textInverse,
+      fontWeight: theme.fontWeight.medium,
+    },
+    ctaSection: {
+      gap: theme.spacing.md,
+      paddingTop: theme.spacing.sm,
+    },
+    warningCard: {
+      flexDirection: 'row',
+      gap: theme.spacing.sm,
+      backgroundColor: theme.colors.warningLight,
+      borderRadius: theme.borderRadius.lg,
+      padding: theme.spacing.md,
+      alignItems: 'flex-start',
+    },
+    warningText: {
+      flex: 1,
+      fontSize: theme.fontSize.sm,
+      lineHeight: 18,
+      color: theme.colors.warningText,
+      fontWeight: theme.fontWeight.medium,
+    },
+    primaryButton: {
+      minHeight: 56,
+      borderRadius: theme.borderRadius.xl,
+      backgroundColor: theme.colors.primary,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.xxl,
+      ...theme.shadows.md,
+    },
+    primaryButtonDisabled: {
+      opacity: 0.6,
+    },
+    primaryButtonText: {
+      color: theme.colors.textInverse,
+      fontSize: theme.fontSize.base,
+      fontWeight: theme.fontWeight.bold,
+      letterSpacing: 0.2,
+    },
+    ctaFootnote: {
+      fontSize: theme.fontSize.sm,
+      lineHeight: 19,
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
+      paddingHorizontal: theme.spacing.sm,
+    },
+  }),
+);

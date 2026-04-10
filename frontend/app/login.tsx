@@ -1,39 +1,36 @@
 import React, { useRef, useState } from 'react';
 import {
-  View,
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  Pressable,
-  StyleSheet,
-  ActivityIndicator,
-  Alert,
-  StatusBar,
-  ScrollView,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  withSequence,
-  withSpring,
-  interpolate,
-} from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import BrandLockup from '../components/Shared/BrandLockup';
+import { brand, publicSurface } from './brand';
 import { createThemedStyles, useAppTheme } from './theme';
 import { tr } from './translations';
 import { resolveLoginIdentifier } from '../services/appApi';
-import { isSupabaseConfigured, supabase, supabaseConfigurationErrorMessage } from '../services/supabase';
+import {
+  isSupabaseConfigured,
+  supabase,
+  supabaseConfigurationErrorMessage,
+} from '../services/supabase';
 import { buildUserDataForSession, persistUserData } from '../services/userSession';
 import { getIoniconForContactIdentifier } from '../utils/contactIdentifier';
 import KeyboardAwareScrollView, {
   focusAndScrollToInput,
   scrollToInput,
 } from '../components/Shared/KeyboardAwareScrollView';
-
-const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -47,42 +44,14 @@ export default function LoginScreen() {
   const emailInputRef = useRef<TextInput>(null);
   const passwordInputRef = useRef<TextInput>(null);
 
-  const shakeOffset = useSharedValue(0);
-  const buttonScale = useSharedValue(1);
-  const errorOpacity = useSharedValue(0);
-
-  const shakeStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: shakeOffset.value }],
-  }));
-
-  const buttonAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: buttonScale.value }],
-  }));
-
-  const errorStyle = useAnimatedStyle(() => ({
-    opacity: errorOpacity.value,
-    transform: [{ translateY: interpolate(errorOpacity.value, [0, 1], [-8, 0]) }],
-  }));
-
-  const triggerShake = () => {
-    shakeOffset.value = withSequence(
-      withTiming(-10, { duration: 50 }),
-      withTiming(10, { duration: 50 }),
-      withTiming(-10, { duration: 50 }),
-      withTiming(10, { duration: 50 }),
-      withTiming(0, { duration: 50 })
-    );
+  const clearError = () => {
+    if (errorMessage) {
+      setErrorMessage('');
+    }
   };
 
   const showError = (message: string) => {
     setErrorMessage(message);
-    errorOpacity.value = withTiming(1, { duration: 300 });
-    triggerShake();
-  };
-
-  const clearError = () => {
-    setErrorMessage('');
-    errorOpacity.value = withTiming(0, { duration: 200 });
   };
 
   const navigateBasedOnRole = (role: string) => {
@@ -107,7 +76,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!isSupabaseConfigured) {
-      showError(supabaseConfigurationErrorMessage || 'Supabase ayarlari eksik.');
+      showError(supabaseConfigurationErrorMessage || 'Supabase ayarları eksik.');
       return;
     }
 
@@ -117,7 +86,6 @@ export default function LoginScreen() {
     }
 
     clearError();
-    buttonScale.value = withSequence(withSpring(0.95), withSpring(1));
     setLoading(true);
 
     try {
@@ -164,120 +132,153 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
 
-      <View style={styles.header}>
+      <View style={styles.topBar}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => router.replace('/')}
           style={styles.backButton}
-          accessibilityLabel="Geri git"
+          accessibilityLabel="Açılış ekranına dön"
           accessibilityRole="button"
         >
-          <Ionicons name="arrow-back" size={24} color={theme.colors.textPrimary} />
+          <Ionicons name="arrow-back" size={18} color={theme.colors.textPrimary} />
+          <Text style={styles.backButtonText}>Açılışa dön</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Giriş Yap</Text>
-        <View style={styles.headerSpacer} />
       </View>
 
       <KeyboardAwareScrollView
         scrollRef={scrollRef}
         containerStyle={styles.keyboardView}
-        contentContainerStyle={styles.formContainer}
+        contentContainerStyle={styles.contentContainer}
       >
-        <View style={styles.logoArea}>
-          <Ionicons name="home" size={48} color={theme.colors.primary} />
-          <Text style={styles.appName}>Estatesy</Text>
-        </View>
-
-        <Animated.View style={shakeStyle}>
-          <Pressable
-            accessible={false}
-            style={[styles.inputContainer, focused === 'email' && styles.inputFocused]}
-            onPress={() => focusAndScrollToInput(scrollRef, emailInputRef, 120)}
-          >
-            <Ionicons
-              name={getIoniconForContactIdentifier(email)}
-              size={22}
-              color={focused === 'email' ? theme.colors.primary : theme.colors.textMuted}
-            />
-            <TextInput
-              ref={emailInputRef}
-              style={styles.input}
-              placeholder={tr.auth.emailOrPhonePlaceholder}
-              placeholderTextColor={theme.colors.textMuted}
-              value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-                clearError();
-              }}
-              keyboardType="default"
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="next"
-              onFocus={() => {
-                setFocused('email');
-                scrollToInput(scrollRef, emailInputRef, 120);
-              }}
-              onBlur={() => setFocused(null)}
-              onSubmitEditing={() => focusAndScrollToInput(scrollRef, passwordInputRef, 220)}
-              accessibilityLabel="E-posta veya telefon giriş alanı"
-            />
-          </Pressable>
-
-          <Pressable
-            accessible={false}
-            style={[styles.inputContainer, focused === 'password' && styles.inputFocused]}
-            onPress={() => focusAndScrollToInput(scrollRef, passwordInputRef, 220)}
-          >
-            <Ionicons
-              name="lock-closed-outline"
-              size={22}
-              color={focused === 'password' ? theme.colors.primary : theme.colors.textMuted}
-            />
-            <TextInput
-              ref={passwordInputRef}
-              style={styles.input}
-              placeholder={tr.auth.password}
-              placeholderTextColor={theme.colors.textMuted}
-              value={password}
-              onChangeText={(text) => {
-                setPassword(text);
-                clearError();
-              }}
-              secureTextEntry
-              autoCapitalize="none"
-              returnKeyType="done"
-              onFocus={() => {
-                setFocused('password');
-                scrollToInput(scrollRef, passwordInputRef, 220);
-              }}
-              onBlur={() => setFocused(null)}
-              onSubmitEditing={handleLogin}
-              accessibilityLabel="Şifre giriş alanı"
-            />
-          </Pressable>
-
-          {errorMessage ? (
-            <Animated.View style={[styles.errorRow, errorStyle]}>
-              <Ionicons name="alert-circle" size={16} color={theme.colors.error} />
-              <Text style={styles.errorText}>{errorMessage}</Text>
-            </Animated.View>
-          ) : null}
+        <Animated.View entering={FadeInDown.duration(420)} style={styles.heroCard}>
+          <View style={styles.heroGlow} />
+          <View style={styles.heroBadge}>
+            <Text style={styles.heroBadgeText}>{brand.loginEyebrow}</Text>
+          </View>
+          <BrandLockup size="section" variant="logo" align="left" />
+          <Text style={styles.heroTitle}>{brand.loginTitle}</Text>
+          <Text style={styles.heroSubtitle}>{brand.loginSubtitle}</Text>
         </Animated.View>
 
-        <Animated.View style={buttonAnimatedStyle}>
-          <AnimatedTouchableOpacity
-            style={[styles.submitButton, loading && styles.submitButtonDisabled]}
+        <Animated.View entering={FadeInUp.delay(70).duration(420)} style={styles.formCard}>
+          <Text style={styles.formTitle}>{tr.auth.signIn}</Text>
+          <Text style={styles.formSubtitle}>{brand.loginHelper}</Text>
+
+          {!isSupabaseConfigured && supabaseConfigurationErrorMessage ? (
+            <View style={styles.warningCard}>
+              <Ionicons name="warning-outline" size={18} color={theme.colors.warningText} />
+              <Text style={styles.warningText}>{supabaseConfigurationErrorMessage}</Text>
+            </View>
+          ) : null}
+
+          {errorMessage ? (
+            <View style={styles.errorCard} accessibilityLiveRegion="polite">
+              <Ionicons name="alert-circle" size={18} color={theme.colors.error} />
+              <Text style={styles.errorText}>{errorMessage}</Text>
+            </View>
+          ) : null}
+
+          <View style={styles.fieldGroup}>
+            <Text style={styles.fieldLabel}>E-posta veya telefon</Text>
+            <Pressable
+              accessible={false}
+              style={[
+                styles.inputContainer,
+                focused === 'email' ? styles.inputFocused : null,
+              ]}
+              onPress={() => focusAndScrollToInput(scrollRef, emailInputRef, 120)}
+            >
+              <Ionicons
+                name={getIoniconForContactIdentifier(email)}
+                size={20}
+                color={focused === 'email' ? theme.colors.primary : theme.colors.textMuted}
+              />
+              <TextInput
+                ref={emailInputRef}
+                style={styles.input}
+                placeholder={tr.auth.emailOrPhonePlaceholder}
+                placeholderTextColor={theme.colors.textMuted}
+                value={email}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  clearError();
+                }}
+                keyboardType="default"
+                autoCapitalize="none"
+                autoCorrect={false}
+                textContentType="username"
+                autoComplete="username"
+                returnKeyType="next"
+                onFocus={() => {
+                  setFocused('email');
+                  scrollToInput(scrollRef, emailInputRef, 120);
+                }}
+                onBlur={() => setFocused(null)}
+                onSubmitEditing={() => focusAndScrollToInput(scrollRef, passwordInputRef, 220)}
+                accessibilityLabel="E-posta veya telefon giriş alanı"
+              />
+            </Pressable>
+          </View>
+
+          <View style={styles.fieldGroup}>
+            <Text style={styles.fieldLabel}>{tr.auth.password}</Text>
+            <Pressable
+              accessible={false}
+              style={[
+                styles.inputContainer,
+                focused === 'password' ? styles.inputFocused : null,
+              ]}
+              onPress={() => focusAndScrollToInput(scrollRef, passwordInputRef, 220)}
+            >
+              <Ionicons
+                name="lock-closed-outline"
+                size={20}
+                color={focused === 'password' ? theme.colors.primary : theme.colors.textMuted}
+              />
+              <TextInput
+                ref={passwordInputRef}
+                style={styles.input}
+                placeholder={tr.auth.password}
+                placeholderTextColor={theme.colors.textMuted}
+                value={password}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  clearError();
+                }}
+                secureTextEntry
+                autoCapitalize="none"
+                textContentType="password"
+                autoComplete="password"
+                returnKeyType="done"
+                onFocus={() => {
+                  setFocused('password');
+                  scrollToInput(scrollRef, passwordInputRef, 220);
+                }}
+                onBlur={() => setFocused(null)}
+                onSubmitEditing={handleLogin}
+                accessibilityLabel="Şifre giriş alanı"
+              />
+            </Pressable>
+          </View>
+
+          <TouchableOpacity
+            style={[styles.submitButton, loading ? styles.submitButtonDisabled : null]}
             onPress={handleLogin}
             disabled={loading}
-            activeOpacity={0.85}
-            accessibilityLabel="Giriş yap"
+            activeOpacity={0.88}
+            accessibilityLabel={tr.auth.signIn}
             accessibilityRole="button"
           >
             {loading ? (
               <ActivityIndicator color={theme.colors.textInverse} />
             ) : (
-              <Text style={styles.submitText}>Giriş Yap</Text>
+              <>
+                <Text style={styles.submitText}>{tr.auth.signIn}</Text>
+                <Ionicons name="arrow-forward" size={18} color={theme.colors.textInverse} />
+              </>
             )}
-          </AnimatedTouchableOpacity>
+          </TouchableOpacity>
+
+          <Text style={styles.footnote}>{brand.tagline}</Text>
         </Animated.View>
       </KeyboardAwareScrollView>
     </SafeAreaView>
@@ -290,106 +291,187 @@ const useStyles = createThemedStyles((theme) =>
       flex: 1,
       backgroundColor: theme.colors.background,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
+    topBar: {
       paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.md,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border,
+      paddingTop: theme.spacing.sm,
     },
     backButton: {
-      width: 40,
-      height: 44,
-      justifyContent: 'center',
-      alignItems: 'flex-start',
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.sm,
+      borderRadius: 999,
+      backgroundColor: publicSurface.chipBg,
     },
-    headerTitle: {
-      fontSize: theme.fontSize.lg,
-      fontWeight: theme.fontWeight.bold,
+    backButtonText: {
+      fontSize: theme.fontSize.sm,
       color: theme.colors.textPrimary,
-    },
-    headerSpacer: {
-      width: 40,
+      fontWeight: theme.fontWeight.semibold,
     },
     keyboardView: {
       flex: 1,
     },
-    formContainer: {
+    contentContainer: {
       flexGrow: 1,
-      paddingHorizontal: theme.spacing.xxl,
-      paddingTop: theme.spacing.xxxl,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.lg,
       paddingBottom: theme.spacing.xxxl,
       gap: theme.spacing.lg,
     },
-    logoArea: {
-      alignItems: 'center',
-      marginBottom: theme.spacing.xxl,
+    heroCard: {
+      position: 'relative',
+      backgroundColor: publicSurface.heroPanel,
+      borderRadius: theme.borderRadius.xl + 8,
+      borderWidth: 1,
+      borderColor: publicSurface.panelBorder,
+      padding: theme.spacing.xl,
       gap: theme.spacing.md,
+      overflow: 'hidden',
+      ...theme.shadows.md,
     },
-    appName: {
-      fontSize: theme.fontSize.xxl,
-      fontWeight: theme.fontWeight.bold,
+    heroGlow: {
+      position: 'absolute',
+      top: -30,
+      right: -30,
+      width: 160,
+      height: 160,
+      borderRadius: 80,
+      backgroundColor: publicSurface.heroTint,
+    },
+    heroBadge: {
+      alignSelf: 'flex-start',
+      backgroundColor: publicSurface.chipBg,
+      borderRadius: 999,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+    },
+    heroBadgeText: {
+      fontSize: theme.fontSize.sm,
+      color: publicSurface.chipText,
+      fontWeight: theme.fontWeight.semibold,
+    },
+    heroTitle: {
+      fontSize: 26,
+      lineHeight: 33,
       color: theme.colors.textPrimary,
-      letterSpacing: 1,
+      fontWeight: theme.fontWeight.bold,
+      maxWidth: 320,
+    },
+    heroSubtitle: {
+      fontSize: theme.fontSize.base,
+      lineHeight: 23,
+      color: theme.colors.textSecondary,
+      maxWidth: 320,
+    },
+    formCard: {
+      backgroundColor: publicSurface.panel,
+      borderRadius: theme.borderRadius.xl + 8,
+      borderWidth: 1,
+      borderColor: publicSurface.panelBorder,
+      padding: theme.spacing.xl,
+      gap: theme.spacing.lg,
+      ...theme.shadows.md,
+    },
+    formTitle: {
+      fontSize: theme.fontSize.xxl,
+      color: theme.colors.textPrimary,
+      fontWeight: theme.fontWeight.bold,
+    },
+    formSubtitle: {
+      fontSize: theme.fontSize.sm,
+      lineHeight: 20,
+      color: theme.colors.textSecondary,
+    },
+    warningCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: theme.spacing.sm,
+      backgroundColor: theme.colors.warningLight,
+      borderRadius: theme.borderRadius.lg,
+      padding: theme.spacing.md,
+    },
+    warningText: {
+      flex: 1,
+      fontSize: theme.fontSize.sm,
+      lineHeight: 18,
+      color: theme.colors.warningText,
+      fontWeight: theme.fontWeight.medium,
+    },
+    errorCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: theme.spacing.sm,
+      backgroundColor: publicSurface.fieldDangerBg,
+      borderRadius: theme.borderRadius.lg,
+      borderWidth: 1,
+      borderColor: publicSurface.fieldDangerBorder,
+      padding: theme.spacing.md,
+    },
+    errorText: {
+      flex: 1,
+      fontSize: theme.fontSize.sm,
+      lineHeight: 18,
+      color: theme.colors.errorText,
+      fontWeight: theme.fontWeight.medium,
+    },
+    fieldGroup: {
+      gap: theme.spacing.sm,
+    },
+    fieldLabel: {
+      fontSize: theme.fontSize.sm,
+      color: publicSurface.warmText,
+      fontWeight: theme.fontWeight.semibold,
     },
     inputContainer: {
+      minHeight: 58,
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1.5,
-      borderColor: theme.colors.border,
-      borderRadius: theme.borderRadius.lg,
-      paddingHorizontal: theme.spacing.lg,
       gap: theme.spacing.md,
-      marginBottom: theme.spacing.md,
-      minHeight: 60,
+      borderRadius: theme.borderRadius.lg,
+      borderWidth: 1,
+      borderColor: publicSurface.fieldBorder,
+      backgroundColor: publicSurface.fieldBg,
+      paddingHorizontal: theme.spacing.lg,
     },
     inputFocused: {
-      borderColor: theme.colors.primary,
+      borderColor: publicSurface.fieldFocus,
       backgroundColor: theme.colors.surface,
     },
     input: {
       flex: 1,
-      minHeight: 60,
-      paddingVertical: theme.spacing.lg,
-      fontSize: theme.fontSize.base,
+      minHeight: 58,
       color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.base,
       fontWeight: theme.fontWeight.medium,
-    },
-    errorRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: 4,
-      marginTop: -4,
-      marginBottom: 8,
-    },
-    errorText: {
-      fontSize: theme.fontSize.sm,
-      color: theme.colors.error,
-      fontWeight: theme.fontWeight.medium,
-      flex: 1,
     },
     submitButton: {
+      minHeight: 56,
+      borderRadius: theme.borderRadius.xl,
       backgroundColor: theme.colors.primary,
-      borderRadius: theme.borderRadius.lg,
-      paddingVertical: theme.spacing.lg,
       alignItems: 'center',
       justifyContent: 'center',
-      marginTop: theme.spacing.sm,
-      minHeight: 52,
+      flexDirection: 'row',
+      gap: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.xxl,
       ...theme.shadows.md,
     },
     submitButtonDisabled: {
-      opacity: 0.7,
+      opacity: 0.72,
     },
     submitText: {
       color: theme.colors.textInverse,
       fontSize: theme.fontSize.base,
       fontWeight: theme.fontWeight.bold,
-      letterSpacing: 0.5,
+      letterSpacing: 0.2,
     },
-  })
+    footnote: {
+      fontSize: theme.fontSize.sm,
+      lineHeight: 19,
+      color: publicSurface.warmText,
+      textAlign: 'center',
+      fontWeight: theme.fontWeight.medium,
+    },
+  }),
 );
