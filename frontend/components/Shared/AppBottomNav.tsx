@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
   interpolate,
   Extrapolate,
+  Easing,
 } from 'react-native-reanimated';
 import { createThemedStyles, useAppTheme } from '../../app/theme';
 import { useUserData } from '../../hooks/useUserData';
@@ -79,6 +80,7 @@ const HIDDEN_FOR_LOCAL_NAV: Record<string, true> = {
   '/admin/create-company': true,
   '/agent/add-tenant': true,
   '/agent/contact-detail': true,
+  '/agent/create-user': true,
   '/agent/team-member': true,
   '/agent/task-form': true,
   '/landlord/property-detail': true,
@@ -152,19 +154,23 @@ export default function AppBottomNav() {
   const role = userData?.role === 'employee' ? 'employee' : routeRole;
   const [fabOpen, setFabOpen] = useState(false);
   const fabProgress = useSharedValue(0);
+  const fabRotation = useSharedValue(0);
 
   const toggleFab = () => {
     if (fabOpen) {
-      fabProgress.value = withTiming(0, { duration: 250 });
-      setTimeout(() => setFabOpen(false), 250);
+      fabProgress.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
+      fabRotation.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
+      setTimeout(() => setFabOpen(false), 220);
     } else {
       setFabOpen(true);
-      fabProgress.value = withSpring(1, { damping: 12, stiffness: 100 });
+      // Overdamped spring (ratio ≈ 1.25) — no oscillation, fast settle
+      fabProgress.value = withSpring(1, { damping: 25, stiffness: 200, mass: 0.8 });
+      fabRotation.value = withTiming(45, { duration: 260, easing: Easing.out(Easing.back(1.2)) });
     }
   };
 
   const animatedMainFab = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${interpolate(fabProgress.value, [0, 1], [0, 45])}deg` }],
+    transform: [{ rotate: `${fabRotation.value}deg` }],
   }));
 
   const animatedOverlay = useAnimatedStyle(() => ({
@@ -173,21 +179,26 @@ export default function AppBottomNav() {
   }));
 
   const animatedLeftBtn = useAnimatedStyle(() => {
-    const translateX = interpolate(fabProgress.value, [0, 1], [0, -90], Extrapolate.CLAMP);
-    const translateY = interpolate(fabProgress.value, [0, 1], [0, -80], Extrapolate.CLAMP);
-    return { opacity: fabProgress.value, transform: [{ translateX }, { translateY }, { scale: fabProgress.value }] };
+    const p = fabProgress.value;
+    const translateX = interpolate(p, [0, 1], [0, -90], Extrapolate.CLAMP);
+    const translateY = interpolate(p, [0, 1], [0, -80], Extrapolate.CLAMP);
+    const scale = interpolate(p, [0, 0.5, 1], [0.4, 0.9, 1], Extrapolate.CLAMP);
+    return { opacity: interpolate(p, [0, 0.3, 1], [0, 0.6, 1], Extrapolate.CLAMP), transform: [{ translateX }, { translateY }, { scale }] };
   });
 
   const animatedTopBtn = useAnimatedStyle(() => {
-    const progress = Math.max(0, fabProgress.value - 0.1) * (1 / 0.9);
-    const translateY = interpolate(progress, [0, 1], [0, -130], Extrapolate.CLAMP);
-    return { opacity: progress, transform: [{ translateY }, { scale: progress }] };
+    const p = Math.max(0, fabProgress.value - 0.08) * (1 / 0.92);
+    const translateY = interpolate(p, [0, 1], [0, -130], Extrapolate.CLAMP);
+    const scale = interpolate(p, [0, 0.5, 1], [0.4, 0.95, 1], Extrapolate.CLAMP);
+    return { opacity: interpolate(p, [0, 0.3, 1], [0, 0.6, 1], Extrapolate.CLAMP), transform: [{ translateY }, { scale }] };
   });
 
   const animatedRightBtn = useAnimatedStyle(() => {
-    const translateX = interpolate(fabProgress.value, [0, 1], [0, 90], Extrapolate.CLAMP);
-    const translateY = interpolate(fabProgress.value, [0, 1], [0, -80], Extrapolate.CLAMP);
-    return { opacity: fabProgress.value, transform: [{ translateX }, { translateY }, { scale: fabProgress.value }] };
+    const p = fabProgress.value;
+    const translateX = interpolate(p, [0, 1], [0, 90], Extrapolate.CLAMP);
+    const translateY = interpolate(p, [0, 1], [0, -80], Extrapolate.CLAMP);
+    const scale = interpolate(p, [0, 0.5, 1], [0.4, 0.9, 1], Extrapolate.CLAMP);
+    return { opacity: interpolate(p, [0, 0.3, 1], [0, 0.6, 1], Extrapolate.CLAMP), transform: [{ translateX }, { translateY }, { scale }] };
   });
 
   if (!role || !shouldShowGlobalBottomNav(pathname)) {

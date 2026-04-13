@@ -16,7 +16,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import BrandLockup from '../components/Shared/BrandLockup';
-import { brand, publicSurface } from './brand';
+import { brand, publicSurface } from '../constants/brand';
 import { createThemedStyles, useAppTheme } from './theme';
 import { tr } from './translations';
 import { resolveLoginIdentifier } from '../services/appApi';

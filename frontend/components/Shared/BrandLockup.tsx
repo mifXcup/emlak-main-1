@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { brand, publicSurface } from '../../app/brand';
+import { brand, publicSurface } from '../../constants/brand';
 import { createThemedStyles, useAppTheme } from '../../app/theme';
 
 const logoSource = require('../../assets/images/logo.png');

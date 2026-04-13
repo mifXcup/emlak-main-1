@@ -6,12 +6,14 @@ import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import AppBottomNav, {
   shouldShowGlobalBottomNav,
+  GLOBAL_NAV_BASE_HEIGHT,
 } from '../components/Shared/AppBottomNav';
 import {
   AppThemeProvider,
   useAppTheme,
   useThemeController,
 } from './theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getRootStackOptions } from '../utils/navigationTransitions';
 import { mapBackendThemeToPreference } from '../services/preferences';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
@@ -87,8 +89,9 @@ function RootNavigator() {
 
   const pathname = usePathname();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const showGlobalNav = shouldShowGlobalBottomNav(pathname);
-  const bottomPadding = showGlobalNav ? 60 : 0;
+  const bottomPadding = showGlobalNav ? GLOBAL_NAV_BASE_HEIGHT + Math.max(insets.bottom, 16) : 0;
 
   useEffect(() => {
     if (!isSupabaseConfigured) {

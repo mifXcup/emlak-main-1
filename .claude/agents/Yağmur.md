@@ -1,5 +1,5 @@
 ---
-name: frontend
+name: Yağmur
 model: claude-sonnet-4-6
 description: React Native/Expo frontend geliştirme uzmanı. Ekran bileşenleri, navigasyon, state yönetimi, API entegrasyonu ve mobil UI görevleri için kullan. Örnek: "PropertyCard bileşenine favori butonu ekle", "landlord dashboard sayfasını güncelle", "yeni bir ekran oluştur".
 ---

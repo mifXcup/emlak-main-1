@@ -51,6 +51,15 @@ async function buildApiRequestError(response: Response, path: string, fallbackDe
   return new ApiRequestError(response.status, path, detail);
 }
 
+function shouldClearSessionForAuthError(error: ApiRequestError) {
+  const detail = error.detail.toLocaleLowerCase('tr-TR');
+  return (
+    detail.includes('gecersiz token') ||
+    detail.includes('kullanici profili bulunamadi') ||
+    detail.includes('oturum bulunamadi')
+  );
+}
+
 function buildApiUrl(path: string, query?: RequestOptions['query']) {
   const baseUrl = resolveApiBaseUrl();
   const url = new URL(`${baseUrl}${path}`);
@@ -125,11 +134,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   });
 
   if (!response.ok) {
-    if (response.status === 401) {
+    const error = await buildApiRequestError(response, url.pathname, 'API istegi basarisiz oldu');
+    if (response.status === 401 && shouldClearSessionForAuthError(error)) {
       await clearStoredUserData();
       await supabase.auth.signOut();
     }
-    throw await buildApiRequestError(response, url.pathname, 'API istegi basarisiz oldu');
+    throw error;
   }
 
   if (!response.ok) {

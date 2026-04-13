@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from typing import Any
 
@@ -7,6 +8,7 @@ from core.database import supabase
 from core.security import get_current_user
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
+logger = logging.getLogger(__name__)
 
 
 def _normalize_string_list(value: Any) -> list[str]:
@@ -26,26 +28,58 @@ def _resolve_campaign_scope(current_user: dict) -> tuple[str | None, list[str], 
     agency_id = current_user.get("agency_id")
 
     if agency_id:
-        agency = (
-            supabase.table("agencies")
-            .select("location, active_regions")
-            .eq("id", agency_id)
-            .maybe_single()
-            .execute()
-            .data
-        )
-        if agency:
-            province = (agency.get("location") or province or "").strip() or province
-            districts = list(
-                dict.fromkeys(
-                    [
-                        *districts,
-                        *_normalize_string_list(agency.get("active_regions")),
-                    ]
-                )
+        try:
+            agency = (
+                supabase.table("agencies")
+                .select("location, active_regions")
+                .eq("id", agency_id)
+                .maybe_single()
+                .execute()
+                .data
             )
+            if agency:
+                province = (agency.get("location") or province or "").strip() or province
+                districts = list(
+                    dict.fromkeys(
+                        [
+                            *districts,
+                            *_normalize_string_list(agency.get("active_regions")),
+                        ]
+                    )
+                )
+        except Exception as exc:
+            logger.warning("Campaign scope agency lookup failed, falling back to user scope: %s", exc)
 
     return province, districts, agency_id
+
+
+def _list_active_campaigns() -> list[dict]:
+    try:
+        return (
+            supabase.table("ad_campaigns")
+            .select("*")
+            .eq("active", True)
+            .order("sort_order", desc=False)
+            .order("created_at", desc=True)
+            .execute()
+            .data
+            or []
+        )
+    except Exception as exc:
+        logger.warning("Ordered dashboard campaign query failed, retrying without sort: %s", exc)
+
+    try:
+        return (
+            supabase.table("ad_campaigns")
+            .select("*")
+            .eq("active", True)
+            .execute()
+            .data
+            or []
+        )
+    except Exception as exc:
+        logger.warning("Dashboard campaign query skipped, returning empty list: %s", exc)
+        return []
 
 
 def _campaign_is_active_today(campaign: dict, today: str) -> bool:
@@ -214,17 +248,7 @@ def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
 def list_dashboard_campaigns(current_user: dict = Depends(get_current_user)):
     today = datetime.utcnow().date().isoformat()
     province, districts, agency_id = _resolve_campaign_scope(current_user)
-
-    campaigns = (
-        supabase.table("ad_campaigns")
-        .select("*")
-        .eq("active", True)
-        .order("sort_order", desc=False)
-        .order("created_at", desc=True)
-        .execute()
-        .data
-        or []
-    )
+    campaigns = _list_active_campaigns()
 
     matched = [
         campaign

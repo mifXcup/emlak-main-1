@@ -19,6 +19,11 @@ Notifications.setNotificationHandler({
   }),
 });
 
+function isExpoGoRuntime() {
+  const constantsAny = Constants as typeof Constants & { appOwnership?: string };
+  return constantsAny.executionEnvironment === 'storeClient' || constantsAny.appOwnership === 'expo';
+}
+
 export function usePushNotifications(userId: string | undefined) {
   const [expoPushToken, setExpoPushToken] = React.useState<string | undefined>(undefined);
   const [notification, setNotification] = React.useState<Notifications.Notification | undefined>(undefined);
@@ -27,7 +32,7 @@ export function usePushNotifications(userId: string | undefined) {
   const router = useRouter();
 
   React.useEffect(() => {
-    if (!userId || !isSupabaseConfigured) return;
+    if (!userId || !isSupabaseConfigured || isExpoGoRuntime()) return;
 
     registerForPushNotificationsAsync().then((token) => {
       setExpoPushToken(token);
@@ -105,6 +110,10 @@ async function saveTokenToSupabase(userId: string, token: string) {
 }
 
 async function registerForPushNotificationsAsync() {
+  if (isExpoGoRuntime()) {
+    return undefined;
+  }
+
   let token;
 
   if (Platform.OS === 'android') {

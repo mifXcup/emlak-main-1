@@ -14,7 +14,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import BrandLockup from '../components/Shared/BrandLockup';
-import { brand, landingHighlights, landingProof, landingRoles, publicSurface } from './brand';
+import { brand, landingHighlights, landingProof, landingRoles, publicSurface } from '../constants/brand';
 import { createThemedStyles, useAppTheme } from './theme';
 import { isSupabaseConfigured, supabaseConfigurationErrorMessage } from '../services/supabase';
 

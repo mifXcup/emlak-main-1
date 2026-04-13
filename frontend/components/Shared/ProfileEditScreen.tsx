@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet, ScrollView, SafeAreaView,
+  View, Text, TouchableOpacity, StyleSheet, ScrollView,
   Alert, StatusBar, TextInput, ActivityIndicator, Image, Modal,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { createThemedStyles, useAppTheme } from '../../app/theme';
 import { tr } from '../../app/translations';
 import { useUserData } from '../../hooks/useUserData';

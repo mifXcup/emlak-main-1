@@ -10,7 +10,7 @@ import type { AdCampaign } from '@shared/campaign';
 
 import { createThemedStyles, useAppTheme } from '../../app/theme';
 import { tr } from '../../app/translations';
-import { brand } from '../../app/brand';
+import { brand } from '../../constants/brand';
 import { getTeamReport, listDashboardCampaigns } from '../../services/appApi';
 import { formatCurrency } from '../../utils/propertyHelpers';
 import { supabase } from '../../services/supabase';
@@ -487,6 +487,7 @@ export default function DashboardScreen() {
       const matched = response.campaigns || [];
       // Agency bilgisini al (hedefleme için)
       setAdCampaigns(matched);
+      setActiveInterstitial(null);
 
       // Interstitial kontrolü
       const interstitials = matched.filter((a: any) => a.type === 'interstitial');
@@ -531,8 +532,9 @@ export default function DashboardScreen() {
         );
         break;
       }
-    } catch (err) {
-      console.error('fetchAdCampaigns error:', err);
+    } catch {
+      setAdCampaigns([]);
+      setActiveInterstitial(null);
     }
   }, [userData?.id, userData?.role]);
 

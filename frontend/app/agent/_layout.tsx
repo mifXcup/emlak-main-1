@@ -20,8 +20,6 @@ export default function AgentLayout() {
       <Stack.Screen name="team" options={getMainSurfaceScreenOptions(theme)} />
       <Stack.Screen name="calendar" options={getMainSurfaceScreenOptions(theme)} />
       <Stack.Screen name="archive" options={getMainSurfaceScreenOptions(theme)} />
-      <Stack.Screen name="tenants" options={getMainSurfaceScreenOptions(theme)} />
-
       <Stack.Screen name="property-detail" options={getDetailScreenOptions(theme)} />
       <Stack.Screen name="contact-detail" options={getDetailScreenOptions(theme)} />
       <Stack.Screen name="team-member" options={getDetailScreenOptions(theme)} />
