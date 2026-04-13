@@ -350,6 +350,8 @@ export function updateUser(
     city?: string | null;
     district?: string | null;
     employee_access_level?: 'full' | 'limited' | null;
+    preferred_currency?: 'TRY' | 'USD' | 'EUR';
+    preferred_theme?: 'light' | 'dark' | 'system';
   }
 ) {
   return apiRequest<{ success: boolean; user: any }>(`/users/${userId}`, {

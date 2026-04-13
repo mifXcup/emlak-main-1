@@ -55,6 +55,8 @@ class UpdateUserRequest(BaseModel):
     city: Optional[str] = None
     district: Optional[str] = None
     employee_access_level: Optional[Literal["full", "limited"]] = None
+    preferred_currency: Optional[Literal["TRY", "USD", "EUR"]] = None
+    preferred_theme: Optional[Literal["light", "dark", "system"]] = None
 
 class CreatePropertyRequest(BaseModel):
     address: str

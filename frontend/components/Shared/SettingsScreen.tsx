@@ -1,16 +1,18 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, ScrollView,
   Alert, ActivityIndicator,
-  Switch, Modal, RefreshControl, Image,
+  Modal, RefreshControl, Image,
 } from 'react-native';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, withSequence } from 'react-native-reanimated';
 import { usePreferences, type Currency, type AppTheme } from '../../hooks/usePreferences';
 import { router } from 'expo-router';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { createThemedStyles, useAppTheme, useThemeController } from '../../app/theme';
 import { tr } from '../../app/translations';
 import { useUserData, signOut } from '../../hooks/useUserData';
-import { listUsers } from '../../services/appApi';
+import { listUsers, updateUser } from '../../services/appApi';
+import { mapPreferenceToBackendTheme } from '../../services/preferences';
 import AnimatedHeaderScrollView from './AnimatedHeaderScrollView';
 import AnimatedScreen from './AnimatedScreen';
 
@@ -53,7 +55,7 @@ Verilerinizin silinmesini talep etmek için destek ekibimizle iletişime geçebi
 // SHARED SETTINGS SCREEN
 // ═══════════════════════════════════════════════════════════════════════════════
 export default function SettingsScreen() {
-  const { userData } = useUserData();
+  const { userData, reload } = useUserData();
   const theme = useAppTheme();
   const { preference, setPreference } = useThemeController();
   const s = useStyles();
@@ -65,10 +67,12 @@ export default function SettingsScreen() {
 
   // ── Kullanıcı tercihleri ──────────────────────────────────────────
   const { prefs, updateCurrency } = usePreferences();
+  const [savingPreference, setSavingPreference] = useState<null | 'currency' | 'theme'>(null);
+  const feedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackOpacity = useSharedValue(0);
+  const feedbackScale = useSharedValue(0.92);
 
   // ── Bildirimler (UI only) ─────────────────────────────────────────
-  const [pushEnabled, setPushEnabled] = useState(true);
-  const [emailEnabled, setEmailEnabled] = useState(false);
 
   // ── Yasal modaller ────────────────────────────────────────────────
   const [legalModal, setLegalModal] = useState<null | 'terms' | 'privacy'>(null);
@@ -80,6 +84,14 @@ export default function SettingsScreen() {
   const [contactSort, setContactSort] = useState<'newest' | 'name'>('newest');
   const [showSortModal, setShowSortModal] = useState(false);
   const [showAddTypeModal, setShowAddTypeModal] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimeoutRef.current) {
+        clearTimeout(feedbackTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const loadContacts = useCallback(async () => {
     setContactsLoading(true);
@@ -116,11 +128,84 @@ export default function SettingsScreen() {
     return list;
   }, [contacts, contactFilter, contactSort]);
 
+  const feedbackAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: feedbackOpacity.value,
+    transform: [{ scale: feedbackScale.value }],
+  }));
+
+  const showSavedFeedback = useCallback(() => {
+    if (feedbackTimeoutRef.current) {
+      clearTimeout(feedbackTimeoutRef.current);
+    }
+
+    feedbackOpacity.value = 0;
+    feedbackScale.value = 0.92;
+    feedbackOpacity.value = withSequence(
+      withTiming(1, { duration: 180 }),
+      withTiming(1, { duration: 1200 }),
+      withTiming(0, { duration: 220 }),
+    );
+    feedbackScale.value = withSequence(
+      withTiming(1.04, { duration: 180 }),
+      withTiming(1, { duration: 220 }),
+    );
+    feedbackTimeoutRef.current = setTimeout(() => {
+      feedbackOpacity.value = withTiming(0, { duration: 0 });
+      feedbackScale.value = withTiming(0.92, { duration: 0 });
+    }, 1700);
+  }, [feedbackOpacity, feedbackScale]);
+
+  const handleCurrencyChange = useCallback(async (nextCurrency: Currency) => {
+    if (!userData?.id || savingPreference || prefs.currency === nextCurrency) {
+      return;
+    }
+
+    const previousCurrency = prefs.currency;
+    setSavingPreference('currency');
+    await updateCurrency(nextCurrency);
+
+    try {
+      await updateUser(userData.id, {
+        preferred_currency: nextCurrency,
+      });
+      await reload();
+      showSavedFeedback();
+    } catch {
+      await updateCurrency(previousCurrency);
+      Alert.alert(tr.common.error, tr.errors.saveFailed);
+    } finally {
+      setSavingPreference(null);
+    }
+  }, [prefs.currency, reload, savingPreference, showSavedFeedback, updateCurrency, userData?.id]);
+
+  const handleThemeChange = useCallback(async (nextTheme: AppTheme) => {
+    if (!userData?.id || savingPreference || preference === nextTheme) {
+      return;
+    }
+
+    const previousTheme = preference;
+    setSavingPreference('theme');
+    await setPreference(nextTheme);
+
+    try {
+      await updateUser(userData.id, {
+        preferred_theme: mapPreferenceToBackendTheme(nextTheme),
+      });
+      await reload();
+      showSavedFeedback();
+    } catch {
+      await setPreference(previousTheme);
+      Alert.alert(tr.common.error, tr.errors.saveFailed);
+    } finally {
+      setSavingPreference(null);
+    }
+  }, [preference, reload, savingPreference, setPreference, showSavedFeedback, userData?.id]);
+
   const handleSignOut = () => {
-    Alert.alert('Çıkış Yap', 'Hesabınızdan çıkmak istediğinizden emin misiniz?', [
-      { text: 'İptal', style: 'cancel' },
+    Alert.alert(tr.auth.logout, tr.auth.logoutConfirm, [
+      { text: tr.common.cancel, style: 'cancel' },
       {
-        text: 'Çıkış Yap', style: 'destructive',
+        text: tr.auth.logout, style: 'destructive',
         onPress: async () => {
           await signOut();
           router.replace('/login' as any);
@@ -129,8 +214,13 @@ export default function SettingsScreen() {
     ]);
   };
 
-  const renderSectionHeader = (title: string) => (
-    <Text style={s.sectionLabel}>{title}</Text>
+  const renderSectionHeader = (title: string, badgeLabel?: string) => (
+    <View style={s.sectionHeaderRow}>
+      <Text style={s.sectionLabel}>{title}</Text>
+      {badgeLabel || title.toLocaleLowerCase('tr').includes('bildir') ? (
+        <Text style={s.comingSoonBadge}>{badgeLabel ?? 'Yakında'}</Text>
+      ) : null}
+    </View>
   );
 
   const renderMenuItem = (
@@ -139,15 +229,21 @@ export default function SettingsScreen() {
     onPress: () => void,
     rightEl?: React.ReactNode,
     danger?: boolean,
-  ) => (
-    <TouchableOpacity style={s.menuItem} onPress={onPress} activeOpacity={0.7}>
-      <View style={[s.menuIconBg, danger && { backgroundColor: theme.colors.errorLight }]}>
-        <MaterialIcons name={icon as any} size={20} color={danger ? theme.colors.error : theme.colors.primary} />
-      </View>
-      <Text style={[s.menuLabel, danger && { color: theme.colors.error }]}>{label}</Text>
-      {rightEl ?? <MaterialIcons name="chevron-right" size={20} color={theme.colors.textMuted} />}
-    </TouchableOpacity>
-  );
+  ) => {
+    const defaultRightEl = icon === 'description' || icon === 'privacy-tip'
+      ? <MaterialIcons name="open-in-new" size={18} color={theme.colors.textMuted} />
+      : <MaterialIcons name="chevron-right" size={20} color={theme.colors.textMuted} />;
+
+    return (
+      <TouchableOpacity style={s.menuItem} onPress={onPress} activeOpacity={0.7}>
+        <View style={[s.menuIconBg, danger && { backgroundColor: theme.colors.errorLight }]}>
+          <MaterialIcons name={icon as any} size={20} color={danger ? theme.colors.error : theme.colors.primary} />
+        </View>
+        <Text style={[s.menuLabel, danger && { color: theme.colors.error }]}>{label}</Text>
+        {rightEl ?? defaultRightEl}
+      </TouchableOpacity>
+    );
+  };
 
   // ── TAB: Profil ───────────────────────────────────────────────────
   const renderProfileTab = () => (
@@ -178,7 +274,7 @@ export default function SettingsScreen() {
       </TouchableOpacity>
 
       {/* HESAP */}
-      {renderSectionHeader('HESAP')}
+      {renderSectionHeader(tr.settings.account)}
       <View style={s.menuCard}>
         {renderMenuItem('person', tr.settings.editProfile, () => router.push(`/${role}/profile-edit` as any))}
         <View style={s.menuDivider} />
@@ -186,21 +282,14 @@ export default function SettingsScreen() {
       </View>
 
       {/* BİLDİRİMLER */}
-      {renderSectionHeader('BİLDİRİMLER')}
+      {renderSectionHeader(tr.settings.notifications)}
       <View style={s.menuCard}>
         <View style={s.menuItem}>
           <View style={s.menuIconBg}>
             <MaterialIcons name="notifications" size={20} color={theme.colors.primary} />
           </View>
-          <Text style={s.menuLabel}>Push Bildirimler</Text>
-          <Text style={s.comingSoonBadge}>Yakinda</Text>
-          <Switch
-            value={pushEnabled}
-            onValueChange={setPushEnabled}
-            disabled
-            trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-            thumbColor={theme.colors.surface}
-          />
+          <Text style={s.menuLabel}>Push Bildirimleri</Text>
+          <Text style={s.menuValue}>Yakında</Text>
         </View>
         <View style={s.menuDivider} />
         <View style={s.menuItem}>
@@ -208,14 +297,7 @@ export default function SettingsScreen() {
             <MaterialIcons name="email" size={20} color={theme.colors.primary} />
           </View>
           <Text style={s.menuLabel}>E-posta Bildirimleri</Text>
-          <Text style={s.comingSoonBadge}>Yakinda</Text>
-          <Switch
-            value={emailEnabled}
-            onValueChange={setEmailEnabled}
-            disabled
-            trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-            thumbColor={theme.colors.surface}
-          />
+          <Text style={s.menuValue}>Yakında</Text>
         </View>
       </View>
 
@@ -227,14 +309,15 @@ export default function SettingsScreen() {
           <View style={s.menuIconBg}>
             <MaterialIcons name="attach-money" size={20} color={theme.colors.primary} />
           </View>
-          <Text style={s.menuLabel}>Para Birimi</Text>
+          <Text style={s.menuLabel}>{tr.settings.preferredCurrency}</Text>
         </View>
         <View style={s.prefChipRow}>
           {(['TRY', 'USD', 'EUR'] as Currency[]).map(c => (
             <TouchableOpacity
               key={c}
               style={[s.prefChip, prefs.currency === c && s.prefChipActive]}
-              onPress={() => updateCurrency(c)}
+              onPress={() => handleCurrencyChange(c)}
+              activeOpacity={0.85}
             >
               <Text style={[s.prefChipText, prefs.currency === c && s.prefChipTextActive]}>
                 {c === 'TRY' ? '₺ TRY' : c === 'USD' ? '$ USD' : '€ EUR'}
@@ -248,40 +331,54 @@ export default function SettingsScreen() {
           <View style={s.menuIconBg}>
             <MaterialIcons name="brightness-6" size={20} color={theme.colors.primary} />
           </View>
-          <Text style={s.menuLabel}>Tema</Text>
+          <Text style={s.menuLabel}>{tr.settings.themeLabel}</Text>
         </View>
         <View style={s.prefChipRow}>
-          {([['light', 'Açık'], ['dark', 'Koyu'], ['auto', 'Otomatik']] as [AppTheme, string][]).map(([val, label]) => (
+          {([
+            ['light', tr.settings.themeLight],
+            ['dark', tr.settings.themeDark],
+            ['auto', tr.settings.themeAuto],
+          ] as [AppTheme, string][]).map(([val, label]) => (
             <TouchableOpacity
               key={val}
               style={[s.prefChip, preference === val && s.prefChipActive]}
-              onPress={() => setPreference(val)}
+              onPress={() => handleThemeChange(val)}
+              activeOpacity={0.85}
             >
               <Text style={[s.prefChipText, preference === val && s.prefChipTextActive]}>{label}</Text>
             </TouchableOpacity>
           ))}
         </View>
+        <Animated.View pointerEvents="none" style={[s.preferenceFeedback, feedbackAnimatedStyle]}>
+          <MaterialIcons
+            name={savingPreference ? 'sync' : 'check-circle'}
+            size={16}
+            color={savingPreference ? theme.colors.primary : theme.colors.success}
+          />
+          <Text style={s.preferenceFeedbackText}>
+            {savingPreference ? 'Kaydediliyor' : 'Kaydedildi'}
+          </Text>
+        </Animated.View>
       </View>
 
-      {/* HAKKINDA */}
-      {renderSectionHeader('HAKKINDA')}
+      {renderSectionHeader(tr.settings.about)}
       <View style={s.menuCard}>
-        {renderMenuItem('description', 'Kullanım Şartları', () => setLegalModal('terms'))}
+        {renderMenuItem('description', tr.settings.terms, () => setLegalModal('terms'))}
         <View style={s.menuDivider} />
-        {renderMenuItem('privacy-tip', 'Gizlilik Politikası', () => setLegalModal('privacy'))}
+        {renderMenuItem('privacy-tip', tr.settings.privacy, () => setLegalModal('privacy'))}
         <View style={s.menuDivider} />
         <View style={s.menuItem}>
           <View style={s.menuIconBg}>
             <MaterialIcons name="info" size={20} color={theme.colors.primary} />
           </View>
-          <Text style={s.menuLabel}>Versiyon</Text>
+          <Text style={s.menuLabel}>{tr.settings.version}</Text>
           <Text style={s.menuValue}>1.0.0</Text>
         </View>
       </View>
 
       {/* ÇIKIŞ */}
       <View style={[s.menuCard, { marginBottom: 40 }]}>
-        {renderMenuItem('logout', 'Çıkış Yap', handleSignOut, undefined, true)}
+        {renderMenuItem('logout', tr.auth.logout, handleSignOut, undefined, true)}
       </View>
     </View>
   );
@@ -506,7 +603,8 @@ const useStyles = createThemedStyles((theme) => StyleSheet.create({
   profilePhone:    { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 },
   roleBadge:       { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
   roleBadgeText:   { fontSize: 12, fontWeight: '700' },
-  sectionLabel:    { fontSize: 11, fontWeight: '700', color: theme.colors.textMuted, letterSpacing: 0.8, marginBottom: 8, marginTop: 20 },
+  sectionHeaderRow:{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20, marginBottom: 8 },
+  sectionLabel:    { fontSize: 11, fontWeight: '700', color: theme.colors.textMuted, letterSpacing: 0.8 },
   menuCard:        { backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden' },
   menuItem:        { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 15 },
   menuIconBg:      { width: 36, height: 36, borderRadius: 10, backgroundColor: theme.colors.primaryLight, justifyContent: 'center', alignItems: 'center' },
@@ -570,6 +668,8 @@ const useStyles = createThemedStyles((theme) => StyleSheet.create({
   prefChipActive:  { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary },
   prefChipText:    { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary },
   prefChipTextActive: { color: theme.colors.primary },
+  preferenceFeedback: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginLeft: 16, marginRight: 16, marginBottom: 16, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 999, backgroundColor: theme.colors.surface2 },
+  preferenceFeedbackText: { fontSize: 12, fontWeight: '700', color: theme.colors.textSecondary },
   addTypeSheet:    { backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36 },
   addTypeTitle:    { fontSize: 18, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 16 },
   addTypeOption:   { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },

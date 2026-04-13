@@ -10,6 +10,7 @@ import type { AdCampaign } from '@shared/campaign';
 
 import { createThemedStyles, useAppTheme } from '../../app/theme';
 import { tr } from '../../app/translations';
+import { brand } from '../../app/brand';
 import { getTeamReport, listDashboardCampaigns } from '../../services/appApi';
 import { formatCurrency } from '../../utils/propertyHelpers';
 import { supabase } from '../../services/supabase';
@@ -663,7 +664,7 @@ export default function DashboardScreen() {
                 <View style={s.logoBox}>
                   <MaterialIcons name="domain" size={24} color={theme.colors.surface} />
                 </View>
-                <Text style={s.headerTitle}>EstateFlow</Text>
+                <Text style={s.headerTitle}>{brand.appName}</Text>
               </View>
               <View style={s.headerRightRow}>
                 <TouchableOpacity style={s.headerBtn} onPress={handleOpenNotifications}>

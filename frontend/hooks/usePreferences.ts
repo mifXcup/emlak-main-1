@@ -1,30 +1,25 @@
-import { useState, useEffect } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppTheme } from '../app/theme';
-import { setDefaultCurrency } from '../utils/propertyHelpers';
+import { useEffect, useState } from 'react';
+
+import {
+  readStoredPreferences,
+  storeCurrencyPreference,
+  type Currency,
+} from '../services/preferences';
 
 export type { AppTheme } from '../app/theme';
-
-const PREFS_KEY = 'user_preferences';
-
-export type Currency = 'TRY' | 'USD' | 'EUR';
+export type { Currency } from '../services/preferences';
 
 export interface Preferences {
   currency: Currency;
-  theme: AppTheme;
 }
 
-const DEFAULT_PREFS: Preferences = { currency: 'TRY', theme: 'light' };
+const DEFAULT_PREFS: Preferences = { currency: 'TRY' };
 
 export async function loadPreferencesOnce(): Promise<void> {
   try {
-    const raw = await AsyncStorage.getItem(PREFS_KEY);
-    if (raw) {
-      const parsed: Preferences = { ...DEFAULT_PREFS, ...JSON.parse(raw) };
-      setDefaultCurrency(parsed.currency);
-    }
+    await readStoredPreferences();
   } catch {
-    // AsyncStorage hatası kritik değil
+    // AsyncStorage failure should not block app boot.
   }
 }
 
@@ -33,29 +28,17 @@ export function usePreferences() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(PREFS_KEY)
-      .then(raw => {
-        if (raw) {
-          const parsed: Preferences = { ...DEFAULT_PREFS, ...JSON.parse(raw) };
-          setPrefs(parsed);
-          setDefaultCurrency(parsed.currency);
-        }
+    readStoredPreferences()
+      .then((storedPreferences) => {
+        setPrefs({ currency: storedPreferences.currency });
       })
       .finally(() => setLoaded(true));
   }, []);
 
   const updateCurrency = async (currency: Currency) => {
-    const updated = { ...prefs, currency };
-    setPrefs(updated);
-    setDefaultCurrency(currency);
-    await AsyncStorage.setItem(PREFS_KEY, JSON.stringify(updated));
+    setPrefs({ currency });
+    await storeCurrencyPreference(currency);
   };
 
-  const updateTheme = async (theme: AppTheme) => {
-    const updated = { ...prefs, theme };
-    setPrefs(updated);
-    await AsyncStorage.setItem(PREFS_KEY, JSON.stringify(updated));
-  };
-
-  return { prefs, loaded, updateCurrency, updateTheme };
+  return { prefs, loaded, updateCurrency };
 }

@@ -11,7 +11,6 @@ import { tr } from '../../app/translations';
 import { useUserData } from '../../hooks/useUserData';
 import { supabase } from '../../services/supabase';
 import { uploadFileToSupabaseStorage } from '../../services/supabaseStorage';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import AnimatedScreen from './AnimatedScreen';
 import KeyboardAwareScrollView, { scrollToInput } from './KeyboardAwareScrollView';
 import LocationPicker from './LocationPicker';
@@ -119,8 +118,6 @@ export default function ProfileEditScreen() {
       await supabase.from('users').update({ avatar_url: publicUrl }).eq('id', userData.id);
       setProfile(p => p ? { ...p, avatar_url: publicUrl } : null);
       setAvatarUri(publicUrl);
-      const stored = await AsyncStorage.getItem('user_data');
-      if (stored) { const p = JSON.parse(stored); await AsyncStorage.setItem('user_data', JSON.stringify({ ...p, avatar_url: publicUrl })); }
       await reload();
       Alert.alert('Başarılı', tr.settings.photoUpdated);
       setShowPhotoSheet(false);
@@ -134,8 +131,6 @@ export default function ProfileEditScreen() {
       await supabase.from('users').update({ avatar_url: null }).eq('id', userData.id);
       setProfile(p => p ? { ...p, avatar_url: null } : null);
       setAvatarUri(null);
-      const stored = await AsyncStorage.getItem('user_data');
-      if (stored) { const p = JSON.parse(stored); await AsyncStorage.setItem('user_data', JSON.stringify({ ...p, avatar_url: null })); }
       await reload();
       Alert.alert('Başarılı', 'Profil fotoğrafı kaldırıldı.');
       setShowPhotoSheet(false);
@@ -154,17 +149,6 @@ export default function ProfileEditScreen() {
         city: editCity.trim(),
         district: editDistrict.trim(),
       }).eq('id', userData?.id);
-      const stored = await AsyncStorage.getItem('user_data');
-      if (stored) {
-        const p = JSON.parse(stored);
-        await AsyncStorage.setItem('user_data', JSON.stringify({
-          ...p,
-          full_name: editName.trim(),
-          phone: editPhone.trim() || null,
-          city: editCity.trim(),
-          district: editDistrict.trim(),
-        }));
-      }
       await reload();
       Alert.alert('Başarılı', tr.settings.profileUpdated);
       router.back();

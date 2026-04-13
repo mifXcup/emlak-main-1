@@ -1,5 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
+import {
+  syncStoredPreferencesFromUserSettings,
+  type BackendThemePreference,
+  type Currency,
+} from './preferences';
 
 export const USER_DATA_STORAGE_KEY = 'user_data';
 
@@ -25,6 +30,8 @@ export type UserData = {
   employee_access_level?: 'full' | 'limited' | null;
   brand_color_primary?: string | null;
   brand_color_secondary?: string | null;
+  preferred_currency?: Currency | null;
+  preferred_theme?: BackendThemePreference | null;
   effectiveBrand?: EffectiveBrand | null;
 };
 
@@ -49,6 +56,8 @@ type UserBrandRow = {
   employee_access_level?: 'full' | 'limited' | null;
   brand_color_primary?: string | null;
   brand_color_secondary?: string | null;
+  preferred_currency?: Currency | null;
+  preferred_theme?: BackendThemePreference | null;
   agencies?: AgencyBrandRow | AgencyBrandRow[] | null;
 };
 
@@ -148,6 +157,10 @@ export async function clearStoredUserData() {
 }
 
 export async function persistUserData(userData: UserData) {
+  await syncStoredPreferencesFromUserSettings({
+    preferred_currency: userData.preferred_currency,
+    preferred_theme: userData.preferred_theme,
+  });
   await AsyncStorage.setItem(USER_DATA_STORAGE_KEY, JSON.stringify(userData));
 }
 
@@ -170,6 +183,8 @@ export async function buildUserDataForSession(authId: string) {
       employee_access_level,
       brand_color_primary,
       brand_color_secondary,
+      preferred_currency,
+      preferred_theme,
       agencies:agency_id (
         brand_color_primary,
         brand_color_secondary
@@ -205,6 +220,8 @@ export async function buildUserDataForSession(authId: string) {
     employee_access_level: ownProfile.employee_access_level || null,
     brand_color_primary: ownProfile.brand_color_primary || null,
     brand_color_secondary: ownProfile.brand_color_secondary || null,
+    preferred_currency: ownProfile.preferred_currency || null,
+    preferred_theme: ownProfile.preferred_theme || null,
     effectiveBrand,
   } satisfies UserData;
 }

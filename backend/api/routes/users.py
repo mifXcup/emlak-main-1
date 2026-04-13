@@ -76,6 +76,34 @@ def _assert_can_update_user(current_user: dict, target_user: dict):
     raise HTTPException(status_code=403, detail="Sadece manager veya admin duzenleme islemi yapabilir")
 
 
+def _requested_update_fields(request: UpdateUserRequest):
+    return {
+        field_name
+        for field_name in [
+            "full_name",
+            "phone",
+            "city",
+            "district",
+            "employee_access_level",
+            "preferred_currency",
+            "preferred_theme",
+        ]
+        if getattr(request, field_name) is not None
+    }
+
+
+def _assert_can_patch_user(current_user: dict, target_user: dict, requested_fields: set[str]):
+    if is_admin(current_user):
+        return
+
+    if current_user["id"] == target_user["id"]:
+        if requested_fields and requested_fields.issubset({"preferred_currency", "preferred_theme"}):
+            return
+        raise HTTPException(status_code=403, detail="Kendi hesabinizda yalnizca tercih alanlarini guncelleyebilirsiniz")
+
+    _assert_can_update_user(current_user, target_user)
+
+
 @router.post("/create")
 def create_user(request: CreateUserRequest, current_user: dict = Depends(get_current_user)):
     office_owner_id = get_office_owner_id(current_user)
@@ -234,7 +262,8 @@ def get_user_detail(user_id: str, current_user: dict = Depends(get_current_user)
 @router.patch("/{user_id}")
 def update_user(user_id: str, request: UpdateUserRequest, current_user: dict = Depends(get_current_user)):
     target_user = _get_user_or_404(user_id)
-    _assert_can_update_user(current_user, target_user)
+    requested_fields = _requested_update_fields(request)
+    _assert_can_patch_user(current_user, target_user, requested_fields)
 
     updates: dict = {}
     if request.full_name is not None:
@@ -252,6 +281,10 @@ def update_user(user_id: str, request: UpdateUserRequest, current_user: dict = D
         if target_user.get("role") != "employee":
             raise HTTPException(status_code=400, detail="Calisan yetkisi yalnizca employee icin guncellenebilir")
         updates["employee_access_level"] = request.employee_access_level
+    if request.preferred_currency is not None:
+        updates["preferred_currency"] = request.preferred_currency
+    if request.preferred_theme is not None:
+        updates["preferred_theme"] = request.preferred_theme
 
     if not updates:
         raise HTTPException(status_code=400, detail="Guncellenecek alan bulunamadi")

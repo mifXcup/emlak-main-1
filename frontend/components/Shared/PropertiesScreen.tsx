@@ -1,10 +1,12 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  Modal, Pressable, Image, ScrollView, RefreshControl
+  Modal, Pressable, Image, ScrollView, RefreshControl,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../../services/supabase';
 import { createThemedStyles, useAppTheme } from '../../app/theme';
 import { tr } from '../../app/translations';
@@ -19,11 +21,11 @@ import { canManageOfficeRecords, getOfficeOwnerId, hasFullEmployeeAccess } from 
 type FilterType = 'all' | 'occupied' | 'vacant' | 'maintenance';
 type SortType = 'newest' | 'price_asc' | 'price_desc' | 'alphabetical';
 
-const SORT_OPTIONS: { key: SortType; label: string }[] = [
-  { key: 'newest', label: 'Yeni Eklenen' },
-  { key: 'price_asc', label: 'Kira ↑ (Düşükten)' },
-  { key: 'price_desc', label: 'Kira ↓ (Yüksekten)' },
-  { key: 'alphabetical', label: 'Alfabetik' },
+const SORT_OPTIONS: { key: SortType; label: string; icon: string }[] = [
+  { key: 'newest', label: 'Yeni Eklenen', icon: 'schedule' },
+  { key: 'price_asc', label: 'Kira ↑ (Düşükten)', icon: 'trending-up' },
+  { key: 'price_desc', label: 'Kira ↓ (Yüksekten)', icon: 'trending-down' },
+  { key: 'alphabetical', label: 'Alfabetik', icon: 'sort-by-alpha' },
 ];
 
 const ROLE_TITLE: Record<string, string> = {
@@ -33,13 +35,23 @@ const ROLE_TITLE: Record<string, string> = {
   tenant: 'Evim',
 };
 
-function getStatusColor(theme: ReturnType<typeof useAppTheme>, status: string) {
-  switch (status) {
-    case 'occupied': return theme.colors.primary;
-    case 'vacant': return theme.colors.success;
-    case 'maintenance': return theme.colors.warning;
-    default: return theme.colors.textSecondary;
-  }
+const STATUS_META: Record<string, { label: string; color: string; bg: string; icon: string }> = {
+  occupied: { label: 'KİRADA', color: '#1E6FD9', bg: 'rgba(30,111,217,0.92)', icon: 'person' },
+  vacant: { label: 'BOŞ', color: '#1A9E5C', bg: 'rgba(26,158,92,0.92)', icon: 'check-circle' },
+  maintenance: { label: 'BAKIMDA', color: '#C47A00', bg: 'rgba(196,122,0,0.92)', icon: 'build' },
+};
+
+const FILTERS: { key: FilterType; label: string; icon: string }[] = [
+  { key: 'all', label: 'Tümü', icon: 'apps' },
+  { key: 'occupied', label: 'Kirada', icon: 'person' },
+  { key: 'vacant', label: 'Boş', icon: 'check-circle-outline' },
+  { key: 'maintenance', label: 'Bakımda', icon: 'build' },
+];
+
+function parseRoomType(description: string | null | undefined): string {
+  if (!description) return '—';
+  const match = description.match(/\d+\+\d+/);
+  return match ? match[0] : '—';
 }
 
 export default function PropertiesScreen() {
@@ -60,8 +72,6 @@ export default function PropertiesScreen() {
   const loadProperties = useCallback(async () => {
     if (!userData) return;
     try {
-      // Joins with users table using explicit foreign key names to disambiguate.
-      // Relationship names are based on standard PostgreSQL naming: table_column_fkey
       let query = supabase
         .from('properties')
         .select(`
@@ -95,19 +105,13 @@ export default function PropertiesScreen() {
     }
   }, [officeOwnerId, userData, userRole]);
 
-  // userData hazır olduğunda yükle (uygulama yeniden başlatma sonrası AsyncStorage gecikmesi için)
   useEffect(() => {
-    if (!userLoading && userData?.id) {
-      loadProperties();
-    }
+    if (!userLoading && userData?.id) loadProperties();
   }, [loadProperties, userLoading, userData?.id]);
 
-  // Ekrana odaklanıldığında da yenile
   useFocusEffect(
     useCallback(() => {
-      if (!userLoading && userData?.id) {
-        loadProperties();
-      }
+      if (!userLoading && userData?.id) loadProperties();
     }, [loadProperties, userLoading, userData?.id])
   );
 
@@ -134,154 +138,133 @@ export default function PropertiesScreen() {
         break;
       default:
         list = [...list].sort(
-          (a, b) =>
-            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
         );
     }
     return list;
   }, [properties, activeFilter, sortBy]);
 
   const renderProperty = ({ item, index }: { item: any; index: number }) => {
-    const isOccupied = item.status === 'occupied';
-    const isMaintenance = item.status === 'maintenance';
+    const status = item.status || 'vacant';
+    const meta = STATUS_META[status] ?? STATUS_META.vacant;
+    const isOccupied = status === 'occupied';
     const tenantName = item.tenant?.full_name || item.tenant_name || null;
-
-    const statusLabelLocal = tr.properties[item.status as keyof typeof tr.properties] || item.status;
+    const roomType = item.room_type || parseRoomType(item.description);
+    const area = item.area || null;
+    const imageUri = item.images?.[0] || PROPERTY_IMAGES[index % PROPERTY_IMAGES.length];
 
     return (
-      <TouchableOpacity
-        style={s.card}
-        onPress={() => router.push(`/${userRole}/property-detail?id=${item.id}` as any)}
-        activeOpacity={0.9}
-      >
-        <View style={[s.cardImageWrap, isMaintenance && { opacity: 0.7 }]}>
-          <Image
-            source={{ uri: item.images?.[0] || PROPERTY_IMAGES[index % PROPERTY_IMAGES.length] }}
-            style={s.cardImage}
-            resizeMode="cover"
-          />
-          <View style={[s.statusBadge, { backgroundColor: getStatusColor(theme, item.status) }]}>
-            <Text style={s.statusBadgeText}>{statusLabelLocal}</Text>
-          </View>
-          {isOccupied && (
-            <View style={s.ratingBadge}>
-              <MaterialIcons name="star" size={14} color={theme.colors.primary} />
-              <Text style={s.ratingText}>{(4.5 + (index % 5) * 0.1).toFixed(1)}</Text>
-            </View>
-          )}
-        </View>
+      <Animated.View entering={FadeInDown.delay(index * 60).duration(400).springify()}>
+        <TouchableOpacity
+          style={s.card}
+          onPress={() => router.push(`/${userRole}/property-detail?id=${item.id}` as any)}
+          activeOpacity={0.93}
+        >
+          {/* ── Görsel ── */}
+          <View style={s.imageWrap}>
+            <Image source={{ uri: imageUri }} style={s.image} resizeMode="cover" />
 
-        <View style={s.cardContent}>
-          <View style={s.titleRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.cardTitle} numberOfLines={1}>
-                {item.description || item.address}
+            {/* Gradient overlay */}
+            <LinearGradient
+              colors={['transparent', 'rgba(0,0,0,0.55)']}
+              style={s.imageGradient}
+            />
+
+            {/* Status badge — sol üst */}
+            <View style={[s.statusBadge, { backgroundColor: meta.bg }]}>
+              <MaterialIcons name={meta.icon as any} size={11} color="#fff" />
+              <Text style={s.statusBadgeText}>{meta.label}</Text>
+            </View>
+
+            {/* Fiyat — sağ üst float */}
+            <View style={s.priceFloat}>
+              <Text style={s.priceFloatAmount}>{formatCurrency(item.monthly_rent)}</Text>
+              <Text style={s.priceFloatUnit}>/ay</Text>
+            </View>
+
+            {/* Alt gradient üzerinde isim */}
+            <View style={s.imageFooter}>
+              <Text style={s.imageTitle} numberOfLines={1}>
+                {item.description || item.address || 'Mülk'}
               </Text>
-              <View style={s.locationRow}>
-                <MaterialIcons name="location-on" size={14} color={theme.colors.textMuted} />
-                <Text style={s.locationText}>
-                  {item.city || '—'} / {item.district || '—'}
-                </Text>
-              </View>
-            </View>
-            <View style={s.priceCol}>
-              <Text style={s.priceText}>
-                {formatCurrency(item.monthly_rent)}
-                <Text style={s.priceUnit}>/ay</Text>
-              </Text>
-            </View>
-          </View>
-
-          <View style={s.infoGrid}>
-            <View style={s.infoItem}>
-              <View style={s.infoIcon}>
-                <MaterialIcons
-                  name={isOccupied ? 'person' : 'person-add'}
-                  size={20}
-                  color={theme.colors.textSecondary}
-                />
-              </View>
-              <View>
-                <Text style={s.infoLabel}>KİRACI</Text>
-                <Text style={[s.infoValue, !isOccupied && { color: theme.colors.textMuted }]}>
-                  {isOccupied ? (tenantName || 'Kiracı mevcut') : 'Kiracı aranıyor'}
-                </Text>
-              </View>
-            </View>
-
-            <View style={s.infoItem}>
-              <View style={s.infoIcon}>
-                <MaterialIcons
-                  name={isMaintenance ? 'build' : isOccupied ? 'calendar-today' : 'verified'}
-                  size={20}
-                  color={theme.colors.textSecondary}
-                />
-              </View>
-              <View>
-                <Text style={s.infoLabel}>
-                  {isMaintenance ? 'SERVİS TARİHİ' : isOccupied ? 'SONRAKİ ÖDEME' : 'HAZIR'}
-                </Text>
-                <Text style={[
-                  s.infoValue,
-                  isOccupied && { color: theme.colors.primary },
-                  !isOccupied && !isMaintenance && { color: theme.colors.success },
-                  isMaintenance && { color: theme.colors.warning },
-                ]}>
-                  {isMaintenance
-                    ? 'Bakım devam ediyor'
-                    : isOccupied && item.rent_day
-                      ? formatRentDay(item.rent_day)
-                      : !isOccupied
-                        ? 'Hemen girilebilir'
-                        : '-'}
+              <View style={s.imageLocation}>
+                <MaterialIcons name="location-on" size={12} color="rgba(255,255,255,0.85)" />
+                <Text style={s.imageLocationText}>
+                  {[item.city, item.district].filter(Boolean).join(' / ') || '—'}
                 </Text>
               </View>
             </View>
           </View>
 
-          <View style={s.bottomRow}>
-            <View style={s.metaRow}>
-              <View style={s.metaItem}>
-                <MaterialIcons name="square-foot" size={18} color={theme.colors.textMuted} />
-                <Text style={s.metaText}>{item.area || '120'}m²</Text>
-              </View>
-              <View style={s.metaItem}>
-                <MaterialIcons name="king-bed" size={18} color={theme.colors.textMuted} />
-                <Text style={s.metaText}>
-                  {item.description?.includes('3+1') ? '3+1'
-                    : item.description?.includes('2+1') ? '2+1' : '1+1'}
+          {/* ── İçerik ── */}
+          <View style={s.content}>
+            {/* Özellik chip'leri */}
+            <View style={s.chipRow}>
+              {area ? (
+                <View style={s.chip}>
+                  <MaterialIcons name="square-foot" size={13} color={theme.colors.textMuted} />
+                  <Text style={s.chipText}>{area} m²</Text>
+                </View>
+              ) : null}
+              {roomType !== '—' ? (
+                <View style={s.chip}>
+                  <MaterialIcons name="king-bed" size={13} color={theme.colors.textMuted} />
+                  <Text style={s.chipText}>{roomType}</Text>
+                </View>
+              ) : null}
+              {isOccupied && item.rent_day ? (
+                <View style={[s.chip, s.chipHighlight]}>
+                  <MaterialIcons name="calendar-today" size={13} color={theme.colors.primary} />
+                  <Text style={[s.chipText, { color: theme.colors.primary }]}>
+                    {formatRentDay(item.rent_day)}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+
+            {/* Kiracı / Durum satırı */}
+            <View style={s.footerRow}>
+              <View style={s.tenantRow}>
+                <View style={[s.tenantAvatar, !isOccupied && s.tenantAvatarEmpty]}>
+                  <MaterialIcons
+                    name={isOccupied ? 'person' : 'person-add'}
+                    size={16}
+                    color={isOccupied ? theme.colors.primary : theme.colors.textMuted}
+                  />
+                </View>
+                <Text style={[s.tenantName, !isOccupied && s.tenantNameEmpty]} numberOfLines={1}>
+                  {isOccupied
+                    ? (tenantName || 'Kiracı mevcut')
+                    : status === 'maintenance'
+                      ? 'Bakım devam ediyor'
+                      : 'Kiracı aranıyor'}
                 </Text>
               </View>
-            </View>
-            <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
-              <TouchableOpacity
-                style={s.detailsBtn}
-                onPress={() => router.push(`/${userRole}/property-detail?id=${item.id}` as any)}
-              >
-                <Text style={s.detailsBtnText}>Detaylar</Text>
-                <MaterialIcons name="keyboard-arrow-right" size={16} color={theme.colors.primary} />
-              </TouchableOpacity>
-              {canEditProperties && (
+
+              <View style={s.actionRow}>
+                {canEditProperties && (
+                  <TouchableOpacity
+                    style={s.editBtn}
+                    onPress={() => router.push(`/agent/edit-property?id=${item.id}` as any)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <MaterialIcons name="edit" size={15} color={theme.colors.textSecondary} />
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity
-                  style={s.editBtn}
-                  onPress={() => router.push(`/agent/edit-property?id=${item.id}` as any)}
+                  style={s.detailBtn}
+                  onPress={() => router.push(`/${userRole}/property-detail?id=${item.id}` as any)}
                 >
-                  <MaterialIcons name="edit" size={15} color={theme.colors.textSecondary} />
+                  <Text style={s.detailBtnText}>Detay</Text>
+                  <MaterialIcons name="chevron-right" size={16} color={theme.colors.primary} />
                 </TouchableOpacity>
-              )}
+              </View>
             </View>
           </View>
-        </View>
-      </TouchableOpacity>
+        </TouchableOpacity>
+      </Animated.View>
     );
   };
-
-  const FILTERS: { key: FilterType; label: string }[] = [
-    { key: 'all', label: 'Tümü' },
-    { key: 'occupied', label: 'Kirada' },
-    { key: 'vacant', label: 'Boş' },
-    { key: 'maintenance', label: 'Bakımda' },
-  ];
 
   if (userLoading) return null;
 
@@ -294,39 +277,59 @@ export default function PropertiesScreen() {
           headerContent={
             <View style={{ width: '100%' }}>
               <View style={s.headerTop}>
-                <View style={s.headerLeft}>
-                  <Text style={s.headerTitle}>{ROLE_TITLE[userRole] ?? 'Mülkler'}</Text>
-                </View>
+                <Text style={s.headerTitle}>{ROLE_TITLE[userRole] ?? 'Mülkler'}</Text>
                 <View style={s.headerRight}>
-                  <TouchableOpacity style={s.headerIconBtn} onPress={() => setShowSortModal(true)}>
-                    <MaterialIcons name="sort" size={24} color={theme.colors.textSecondary} />
+                  <TouchableOpacity style={s.iconBtn} onPress={() => setShowSortModal(true)}>
+                    <MaterialIcons name="sort" size={22} color={theme.colors.textSecondary} />
                   </TouchableOpacity>
                   {canEditProperties && (
-                    <TouchableOpacity style={s.addBtn} onPress={() => router.push('/agent/create-property')}>
-                      <MaterialIcons name="add" size={24} color={theme.colors.textInverse} />
+                    <TouchableOpacity
+                      style={s.addBtn}
+                      onPress={() => router.push('/agent/create-property')}
+                    >
+                      <MaterialIcons name="add" size={22} color="#fff" />
                     </TouchableOpacity>
                   )}
                   {(userRole === 'agent' || userRole === 'employee') && <OfficeAvatarMenu />}
                 </View>
               </View>
 
+              {/* Filter chips */}
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={s.filterScroll}
               >
-                {FILTERS.map(f => (
-                  <TouchableOpacity
-                    key={f.key}
-                    style={[s.filterChip, activeFilter === f.key && s.filterChipActive]}
-                    onPress={() => setActiveFilter(f.key)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={[s.filterText, activeFilter === f.key && s.filterTextActive]}>
-                      {f.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                {FILTERS.map(f => {
+                  const count = f.key === 'all'
+                    ? properties.length
+                    : properties.filter(p => p.status === f.key).length;
+                  const active = activeFilter === f.key;
+                  return (
+                    <TouchableOpacity
+                      key={f.key}
+                      style={[s.filterChip, active && s.filterChipActive]}
+                      onPress={() => setActiveFilter(f.key)}
+                      activeOpacity={0.8}
+                    >
+                      <MaterialIcons
+                        name={f.icon as any}
+                        size={13}
+                        color={active ? '#fff' : theme.colors.textSecondary}
+                      />
+                      <Text style={[s.filterText, active && s.filterTextActive]}>
+                        {f.label}
+                      </Text>
+                      {count > 0 && (
+                        <View style={[s.filterCount, active && s.filterCountActive]}>
+                          <Text style={[s.filterCountText, active && s.filterCountTextActive]}>
+                            {count}
+                          </Text>
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
               </ScrollView>
             </View>
           }
@@ -335,26 +338,29 @@ export default function PropertiesScreen() {
           keyExtractor={(item) => item.id?.toString()}
           contentContainerStyle={s.listContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.primary} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={theme.colors.primary}
+            />
           }
           ListHeaderComponent={
             loading ? (
-              <View style={{ gap: 20 }}>
+              <View style={{ gap: 16 }}>
                 {[1, 2, 3].map(i => (
                   <View key={i} style={s.card}>
-                    <ShimmerPlaceholder width="100%" height={220} borderRadius={0} />
-                    <View style={s.cardContent}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
-                        <View style={{ width: '60%' }}>
-                          <ShimmerPlaceholder height={20} width="90%" borderRadius={4} style={{ marginBottom: 8 }} />
-                          <ShimmerPlaceholder height={14} width="50%" borderRadius={4} />
-                        </View>
-                        <ShimmerPlaceholder height={24} width={80} borderRadius={4} />
+                    <ShimmerPlaceholder width="100%" height={200} borderRadius={0} />
+                    <View style={{ padding: 16, gap: 12 }}>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <ShimmerPlaceholder height={28} width={70} borderRadius={14} />
+                        <ShimmerPlaceholder height={28} width={60} borderRadius={14} />
                       </View>
-                      <ShimmerPlaceholder height={70} width="100%" borderRadius={8} style={{ marginBottom: 16 }} />
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <ShimmerPlaceholder height={20} width={100} borderRadius={4} />
-                        <ShimmerPlaceholder height={30} width={80} borderRadius={15} />
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          <ShimmerPlaceholder height={30} width={30} borderRadius={15} />
+                          <ShimmerPlaceholder height={16} width={120} borderRadius={4} />
+                        </View>
+                        <ShimmerPlaceholder height={32} width={70} borderRadius={16} />
                       </View>
                     </View>
                   </View>
@@ -363,32 +369,66 @@ export default function PropertiesScreen() {
             ) : null
           }
           ListEmptyComponent={
-            !loading && displayProperties.length === 0 ? (
-              <View style={s.emptyContainer}>
-                <MaterialIcons name="apartment" size={48} color={theme.colors.textMuted} />
-                <Text style={s.emptyText}>Mülk bulunamadı</Text>
-                <Text style={s.emptySubtext}>Filtrelerinizi değiştirmeyi deneyin</Text>
-              </View>
+            !loading ? (
+              <Animated.View entering={FadeIn.duration(400)} style={s.emptyContainer}>
+                <View style={s.emptyIconWrap}>
+                  <MaterialIcons name="apartment" size={44} color={theme.colors.textMuted} />
+                </View>
+                <Text style={s.emptyTitle}>Mülk bulunamadı</Text>
+                <Text style={s.emptySubtitle}>
+                  {activeFilter !== 'all'
+                    ? 'Bu filtrede sonuç yok, filtre değiştirmeyi deneyin'
+                    : 'Henüz portföye mülk eklenmemiş'}
+                </Text>
+                {canEditProperties && activeFilter === 'all' && (
+                  <TouchableOpacity
+                    style={s.emptyAction}
+                    onPress={() => router.push('/agent/create-property')}
+                  >
+                    <MaterialIcons name="add" size={18} color="#fff" />
+                    <Text style={s.emptyActionText}>İlk Mülkü Ekle</Text>
+                  </TouchableOpacity>
+                )}
+              </Animated.View>
             ) : null
           }
         />
 
-        <Modal visible={showSortModal} transparent animationType="slide" onRequestClose={() => setShowSortModal(false)}>
+        {/* Sort Modal */}
+        <Modal
+          visible={showSortModal}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowSortModal(false)}
+        >
           <Pressable style={s.modalOverlay} onPress={() => setShowSortModal(false)}>
-            <View style={s.modalContent}>
-              <Text style={s.modalTitle}>Sırala</Text>
-              {SORT_OPTIONS.map(s_opt => (
-                <TouchableOpacity
-                  key={s_opt.key}
-                  style={[s.sortOption, sortBy === s_opt.key && s.sortOptionActive]}
-                  onPress={() => { setSortBy(s_opt.key); setShowSortModal(false); }}
-                >
-                  <Text style={[s.sortOptionText, sortBy === s_opt.key && { color: theme.colors.primary }]}>
-                    {s_opt.label}
-                  </Text>
-                  {sortBy === s_opt.key && <Ionicons name="checkmark" size={18} color={theme.colors.primary} />}
-                </TouchableOpacity>
-              ))}
+            <View style={s.modalSheet}>
+              <View style={s.modalHandle} />
+              <Text style={s.modalTitle}>Sıralama</Text>
+              {SORT_OPTIONS.map(opt => {
+                const active = sortBy === opt.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    style={[s.sortRow, active && s.sortRowActive]}
+                    onPress={() => { setSortBy(opt.key); setShowSortModal(false); }}
+                  >
+                    <View style={[s.sortIconWrap, active && s.sortIconWrapActive]}>
+                      <MaterialIcons
+                        name={opt.icon as any}
+                        size={18}
+                        color={active ? theme.colors.primary : theme.colors.textMuted}
+                      />
+                    </View>
+                    <Text style={[s.sortLabel, active && s.sortLabelActive]}>
+                      {opt.label}
+                    </Text>
+                    {active && (
+                      <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </Pressable>
         </Modal>
@@ -399,52 +439,193 @@ export default function PropertiesScreen() {
 
 const useStyles = createThemedStyles((theme) => StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
-  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 },
-  headerLeft: { flexDirection: 'row', alignItems: 'center' },
+
+  // Header
+  headerTop: {
+    flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16, paddingVertical: 10,
+  },
+  headerTitle: { fontSize: 22, fontWeight: '800', color: theme.colors.textPrimary, letterSpacing: -0.3 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerIconBtn: { padding: 8 },
-  headerTitle: { fontSize: 22, fontWeight: '700', color: theme.colors.textSecondary },
-  addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' },
-  filterScroll: { paddingHorizontal: 16, gap: 10, paddingBottom: 14 },
-  filterChip: { height: 36, paddingHorizontal: 18, borderRadius: 18, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, justifyContent: 'center', alignItems: 'center' },
-  filterChipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
-  filterText: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary },
-  filterTextActive: { color: theme.colors.white, fontWeight: '600' },
-  listContent: { padding: 16, paddingBottom: 100, gap: 20 },
-  card: { backgroundColor: theme.colors.surface, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.border, ...theme.shadows.sm },
-  cardImageWrap: { width: '100%', aspectRatio: 16 / 10 },
-  cardImage: { width: '100%', height: '100%' },
-  statusBadge: { position: 'absolute', top: 14, left: 14, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 15 },
-  statusBadgeText: { color: theme.colors.white, fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
-  ratingBadge: { position: 'absolute', bottom: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.colors.surface, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, ...theme.shadows.sm },
-  ratingText: { fontSize: 12, fontWeight: '700', color: theme.colors.textSecondary },
-  cardContent: { padding: 18 },
-  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.textSecondary, flex: 1, marginRight: 12 },
-  locationRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 4 },
-  locationText: { fontSize: 13, color: theme.colors.textMuted },
-  priceCol: { alignItems: 'flex-end' },
-  priceText: { fontSize: 20, fontWeight: '900', color: theme.colors.primary },
-  priceUnit: { fontSize: 12, fontWeight: '400', color: theme.colors.textMuted },
-  infoGrid: { flexDirection: 'row', gap: 16, marginTop: 16, paddingVertical: 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: theme.colors.border },
-  infoItem: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  infoIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  infoLabel: { fontSize: 9, fontWeight: '700', color: theme.colors.textMuted, textTransform: 'uppercase' },
-  infoValue: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary },
-  bottomRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 },
-  metaRow: { flexDirection: 'row', gap: 16 },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { fontSize: 13, fontWeight: '500', color: theme.colors.textMuted },
-  detailsBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: theme.colors.primaryLight, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 15 },
-  detailsBtnText: { fontSize: 13, fontWeight: '700', color: theme.colors.primary },
-  editBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.colors.surface2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.border },
-  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
-  emptyText: { fontSize: 18, fontWeight: '600', color: theme.colors.textSecondary, marginTop: 12 },
-  emptySubtext: { fontSize: 14, color: theme.colors.textMuted },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: theme.colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: 40 },
-  modalTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 20 },
-  sortOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  sortOptionActive: { backgroundColor: theme.colors.primaryLight, marginHorizontal: -24, paddingHorizontal: 24 },
-  sortOptionText: { fontSize: 16, fontWeight: '500', color: theme.colors.textPrimary },
+  iconBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: theme.colors.surface2,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  addBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: theme.colors.primary,
+    alignItems: 'center', justifyContent: 'center',
+    ...theme.shadows.sm,
+  },
+
+  // Filters
+  filterScroll: { paddingHorizontal: 16, gap: 8, paddingBottom: 12 },
+  filterChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    height: 34, paddingHorizontal: 12, borderRadius: 17,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1, borderColor: theme.colors.border,
+  },
+  filterChipActive: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  filterText: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary },
+  filterTextActive: { color: '#fff' },
+  filterCount: {
+    minWidth: 18, height: 18, borderRadius: 9,
+    backgroundColor: theme.colors.surface2,
+    alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  filterCountActive: { backgroundColor: 'rgba(255,255,255,0.25)' },
+  filterCountText: { fontSize: 10, fontWeight: '700', color: theme.colors.textMuted },
+  filterCountTextActive: { color: '#fff' },
+
+  // List
+  listContent: { padding: 16, paddingBottom: 110, gap: 16 },
+
+  // Card
+  card: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    ...theme.shadows.md,
+  },
+
+  // Image
+  imageWrap: { width: '100%', aspectRatio: 4 / 3, position: 'relative' },
+  image: { width: '100%', height: '100%' },
+  imageGradient: {
+    ...StyleSheet.absoluteFillObject,
+    top: '40%',
+  },
+  statusBadge: {
+    position: 'absolute', top: 12, left: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 10, paddingVertical: 5,
+    borderRadius: 20,
+  },
+  statusBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  priceFloat: {
+    position: 'absolute', top: 10, right: 10,
+    flexDirection: 'row', alignItems: 'baseline', gap: 2,
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    paddingHorizontal: 10, paddingVertical: 6,
+    borderRadius: 12,
+    ...theme.shadows.sm,
+  },
+  priceFloatAmount: { fontSize: 16, fontWeight: '900', color: theme.colors.primary },
+  priceFloatUnit: { fontSize: 11, fontWeight: '500', color: theme.colors.textMuted },
+  imageFooter: {
+    position: 'absolute', bottom: 0, left: 0, right: 0,
+    paddingHorizontal: 14, paddingBottom: 12, paddingTop: 20,
+  },
+  imageTitle: { fontSize: 16, fontWeight: '700', color: '#fff', marginBottom: 2 },
+  imageLocation: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  imageLocationText: { fontSize: 12, color: 'rgba(255,255,255,0.85)', fontWeight: '500' },
+
+  // Content
+  content: { padding: 14, gap: 12 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    backgroundColor: theme.colors.surface2,
+    paddingHorizontal: 10, paddingVertical: 5,
+    borderRadius: 10,
+  },
+  chipHighlight: {
+    backgroundColor: theme.colors.primaryLight,
+    borderWidth: 1, borderColor: `${theme.colors.primary}30`,
+  },
+  chipText: { fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary },
+
+  // Footer row
+  footerRow: {
+    flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    borderTopWidth: 1, borderTopColor: theme.colors.border,
+  },
+  tenantRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, marginRight: 8 },
+  tenantAvatar: {
+    width: 30, height: 30, borderRadius: 15,
+    backgroundColor: theme.colors.primaryLight,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  tenantAvatarEmpty: { backgroundColor: theme.colors.surface2 },
+  tenantName: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary, flex: 1 },
+  tenantNameEmpty: { color: theme.colors.textMuted, fontStyle: 'italic' },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  editBtn: {
+    width: 32, height: 32, borderRadius: 16,
+    backgroundColor: theme.colors.surface2,
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: theme.colors.border,
+  },
+  detailBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 2,
+    backgroundColor: theme.colors.primaryLight,
+    paddingHorizontal: 12, paddingVertical: 7,
+    borderRadius: 16,
+  },
+  detailBtnText: { fontSize: 13, fontWeight: '700', color: theme.colors.primary },
+
+  // Empty
+  emptyContainer: {
+    alignItems: 'center', paddingVertical: 60, paddingHorizontal: 32,
+  },
+  emptyIconWrap: {
+    width: 88, height: 88, borderRadius: 44,
+    backgroundColor: theme.colors.surface2,
+    alignItems: 'center', justifyContent: 'center',
+    marginBottom: 20,
+  },
+  emptyTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 8 },
+  emptySubtitle: {
+    fontSize: 14, color: theme.colors.textMuted,
+    textAlign: 'center', lineHeight: 20, marginBottom: 24,
+  },
+  emptyAction: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 20, paddingVertical: 12,
+    borderRadius: 14, ...theme.shadows.sm,
+  },
+  emptyActionText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+
+  // Sort Modal
+  modalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: theme.colors.surface,
+    borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    padding: 24, paddingBottom: 40,
+  },
+  modalHandle: {
+    width: 40, height: 4, borderRadius: 2,
+    backgroundColor: theme.colors.border,
+    alignSelf: 'center', marginBottom: 20,
+  },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: theme.colors.textPrimary, marginBottom: 16 },
+  sortRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    paddingVertical: 14,
+    borderBottomWidth: 1, borderBottomColor: theme.colors.border,
+  },
+  sortRowActive: { backgroundColor: theme.colors.primaryLight, marginHorizontal: -24, paddingHorizontal: 24 },
+  sortIconWrap: {
+    width: 36, height: 36, borderRadius: 10,
+    backgroundColor: theme.colors.surface2,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  sortIconWrapActive: { backgroundColor: `${theme.colors.primary}20` },
+  sortLabel: { flex: 1, fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
+  sortLabelActive: { fontWeight: '700', color: theme.colors.primary },
 }));

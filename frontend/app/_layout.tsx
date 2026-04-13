@@ -2,22 +2,27 @@ import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
+import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import AppBottomNav, {
   shouldShowGlobalBottomNav,
 } from '../components/Shared/AppBottomNav';
 import {
   AppThemeProvider,
-  lightTheme,
   useAppTheme,
   useThemeController,
 } from './theme';
 import { getRootStackOptions } from '../utils/navigationTransitions';
+import { mapBackendThemeToPreference } from '../services/preferences';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
 
 import { usePushNotifications } from '../hooks/usePushNotifications';
 import { useUserData } from '../hooks/useUserData';
 import { loadPreferencesOnce } from '../hooks/usePreferences';
+
+void SplashScreen.preventAutoHideAsync().catch(() => {
+  // Ignore duplicate calls during fast refresh.
+});
 
 export default function RootLayout() {
   return (
@@ -30,7 +35,7 @@ export default function RootLayout() {
 function RootNavigator() {
   const { userData } = useUserData();
   const theme = useAppTheme();
-  const { isReady, resolvedTheme, setBrandOverride } = useThemeController();
+  const { isReady, resolvedTheme, preference, setPreference, setBrandOverride } = useThemeController();
   usePushNotifications(userData?.id);
 
   useEffect(() => {
@@ -56,6 +61,29 @@ function RootNavigator() {
   useEffect(() => {
     loadPreferencesOnce();
   }, []);
+
+  useEffect(() => {
+    if (!isReady) {
+      return;
+    }
+
+    void SplashScreen.hideAsync().catch(() => {
+      // Splash may already be hidden during hot reload.
+    });
+  }, [isReady]);
+
+  useEffect(() => {
+    if (!isReady || !userData?.preferred_theme) {
+      return;
+    }
+
+    const nextPreference = mapBackendThemeToPreference(userData.preferred_theme);
+    if (nextPreference === preference) {
+      return;
+    }
+
+    void setPreference(nextPreference);
+  }, [isReady, preference, setPreference, userData?.preferred_theme]);
 
   const pathname = usePathname();
   const router = useRouter();
@@ -119,9 +147,7 @@ function RootNavigator() {
   }, [router]);
 
   if (!isReady) {
-    return (
-      <GestureHandlerRootView style={{ flex: 1, backgroundColor: lightTheme.colors.background }} />
-    );
+    return null;
   }
 
   return (

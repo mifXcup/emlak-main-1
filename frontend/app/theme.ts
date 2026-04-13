@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
   createContext,
   useCallback,
@@ -14,15 +13,19 @@ import {
   lightenHex,
   normalizeHexColor,
 } from '../utils/branding';
+import {
+  DEFAULT_STORED_PREFERENCES,
+  readStoredPreferences,
+  storeThemePreference,
+  type PreferenceTheme,
+} from '../services/preferences';
 
-export type AppTheme = 'light' | 'dark' | 'auto';
+export type AppTheme = PreferenceTheme;
 export type ResolvedTheme = 'light' | 'dark';
 export type BrandOverride = {
   primary: string;
   secondary?: string | null;
 } | null;
-
-const PREFS_KEY = 'user_preferences';
 
 const spacing = {
   xs: 4,
@@ -368,29 +371,12 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue>({
   isReady: false,
-  preference: 'light',
+  preference: DEFAULT_STORED_PREFERENCES.theme,
   resolvedTheme: 'light',
   setPreference: async () => {},
   setBrandOverride: () => {},
   theme: lightTheme,
 });
-
-function readSavedTheme(raw: string | null): AppTheme {
-  if (!raw) {
-    return 'light';
-  }
-
-  try {
-    const parsed = JSON.parse(raw) as { theme?: AppTheme };
-    if (parsed.theme === 'dark' || parsed.theme === 'auto' || parsed.theme === 'light') {
-      return parsed.theme;
-    }
-  } catch {
-    // Invalid preference payload should not break theme boot.
-  }
-
-  return 'light';
-}
 
 function resolveTheme(preference: AppTheme, systemTheme: ResolvedTheme): ResolvedTheme {
   if (preference === 'auto') {
@@ -400,34 +386,23 @@ function resolveTheme(preference: AppTheme, systemTheme: ResolvedTheme): Resolve
   return preference;
 }
 
-async function persistThemePreference(nextTheme: AppTheme) {
-  try {
-    const raw = await AsyncStorage.getItem(PREFS_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    const updated = { ...parsed, theme: nextTheme };
-    await AsyncStorage.setItem(PREFS_KEY, JSON.stringify(updated));
-  } catch {
-    // Preference persistence failure should not block UI state changes.
-  }
-}
-
 export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   const colorScheme = useColorScheme();
   const systemTheme: ResolvedTheme = colorScheme === 'dark' ? 'dark' : 'light';
-  const [preference, setPreferenceState] = useState<AppTheme>('light');
+  const [preference, setPreferenceState] = useState<AppTheme>(DEFAULT_STORED_PREFERENCES.theme);
   const [brandOverride, setBrandOverride] = useState<BrandOverride>(null);
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
 
-    AsyncStorage.getItem(PREFS_KEY)
-      .then((raw) => {
+    readStoredPreferences()
+      .then((storedPreferences) => {
         if (!isMounted) {
           return;
         }
 
-        setPreferenceState(readSavedTheme(raw));
+        setPreferenceState(storedPreferences.theme);
       })
       .finally(() => {
         if (isMounted) {
@@ -442,7 +417,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
 
   const setPreference = useCallback(async (nextTheme: AppTheme) => {
     setPreferenceState(nextTheme);
-    await persistThemePreference(nextTheme);
+    await storeThemePreference(nextTheme);
   }, []);
 
   const resolvedTheme = resolveTheme(preference, systemTheme);

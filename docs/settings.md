@@ -1,66 +1,38 @@
 # Ayarlar ve Profil
-Bu dosya `SettingsScreen.tsx`, `ProfileEditScreen.tsx`, `ChangePasswordScreen.tsx` ve `OfficeAvatarMenu` akislarini ozetler.
+Bu dosya `SettingsScreen.tsx`, `ProfileEditScreen.tsx` ve ilgili preference/session davranisini ozetler.
 
-## Genel Yapi
-- `SettingsScreen.tsx` ana ayarlar ekranidir.
+## Canli Ekranlar
+- `SettingsScreen.tsx` ortak ayarlar ekranidir.
 - `ProfileEditScreen.tsx` profil duzenleme akisidir.
 - `ChangePasswordScreen.tsx` sifre degistirme akisidir.
-- Agent ve employee tarafinda profil tab'i bottom nav'dan kalkmistir; erisim ust bardaki `OfficeAvatarMenu` uzerindendir.
+- Agent tarafinda ikinci sekme olarak rehber gorunur; landlord ve tenant yalniz profil sekmesini gorur.
 
-## Office Avatar Menu
-Agent ve employee icin su yuzeylerde gorunur:
-- dashboard
-- properties
-- maintenance
-- team
+## Settings Davranisi
+- Hesap bolumunde profil duzenleme ve sifre degistirme aksiyonlari vardir.
+- Bildirimler bolumu calismayan toggle gostermez.
+- Push ve e-posta bildirimleri yalnizca statik `Yakinda` durumu ile sunulur.
+- Settings satirlarinda standart olarak `chevron-right` gorunur.
+- `Kullanim Sartlari` ve `Gizlilik Politikasi` satirlari `open-in-new` ikonu ile ayristirilir.
 
-Menu aksiyonlari:
-- `Profilim`
-- `Bildirimler`
-- `Ayarlar`
-- `Cikis`
-
-## Settings Tab Yapisi
-
-### Agent
-- Profil
-- Rehber
-
-### Employee
-- Profil
-- Rehber
-
-### Landlord
-- Profil
-
-### Tenant
-- Profil
-
-## Bildirim Tercihleri
-- Push ve e-posta toggle'lari kalici backend preference modeline bagli degildir.
-- Bu nedenle UI tarafinda bilincli olarak disabled durumdadir.
-- Kullaniciya `Yakinda` etiketi gosterilir.
+## Tercihler
+- Currency secimi `TRY | USD | EUR` olarak tutulur.
+- Theme secimi UI tarafinda `light | dark | auto`, backend tarafinda `light | dark | system` olarak normalize edilir.
+- Currency/theme degisince optimistic UI update yapilir.
+- Basarili kayit sonrasinda `Kaydedildi` feedback'i ve checkmark animasyonu gosterilir.
+- Tercihler `PATCH /api/users/{id}` ile backend'e yazilir.
+- Kayit sonrasi session refresh calisir ve local preference storage backend verisiyle reconcile edilir.
 
 ## Profil Akisi
-Duzenlenebilir alanlar:
-- ad soyad
-- telefon
-- il
-- ilce
-- avatar
+- Profil alanlari bu turda hala dogrudan Supabase `users` tablosuna yazilir.
+- `ProfileEditScreen` artik `user_data` JSON'unu manuel patch etmez.
+- Profil veya avatar guncellemesi sonrasi ortak session refresh kullanilir.
 
-## Team Hub ile Iliski
-- Employee create veya delete settings ekranindan yapilmaz.
-- Employee yonetimi team hub roster ve employee detail akislarindan ilerler.
-- Team'e yonlendiren kisayol butonu settings tarafinda tutulmaz.
+## Session ve Local Storage
+- `user_data` cache'i `frontend/services/userSession.ts` icinde tutulur.
+- `user_preferences` storage'i currency/theme icin ayridir.
+- `persistUserData()` cagrisi preference storage'i da backend verisiyle senkronize eder.
 
-## Cikis
-- Supabase session kapanir.
-- Lokal user verisi temizlenir.
-- Uygulama `/login` ekranina doner.
-
-## Ilgili Dosyalar
-- `frontend/components/Shared/SettingsScreen.tsx`
-- `frontend/components/Shared/ProfileEditScreen.tsx`
-- `frontend/components/Shared/ChangePasswordScreen.tsx`
-- `frontend/components/Shared/OfficeAvatarMenu.tsx`
+## Paket 2 Hazirlik
+- `terms_accepted_at` ve `first_login` kolonlari schema'da ayrilmistir.
+- Bu turda runtime entegrasyonu yapilmamistir.
+- Ilk giris sozlesme modal akisi bir sonraki paket kapsamindadir.
