@@ -22,6 +22,7 @@ import InterstitialAdModal from './InterstitialAdModal';
 import AnimatedHeaderScrollView from './AnimatedHeaderScrollView';
 import AnimatedScreen from './AnimatedScreen';
 import OfficeAvatarMenu from './OfficeAvatarMenu';
+import PendingApprovalScreen from './PendingApprovalScreen';
 import { getOfficeOwnerId, hasFullEmployeeAccess } from '../../utils/employeeAccess';
 import { getMaintenanceNextAction, getMaintenanceStatusMeta, getMaintenanceStatusTone } from '../../utils/maintenancePresentation';
 import type { TeamReportPayload } from '../../services/teamTypes';
@@ -540,6 +541,9 @@ export default function DashboardScreen() {
 
   useEffect(() => {
     if (!userData) return;
+    if ((userData.role === 'tenant' || userData.role === 'landlord') && userData.status === 'pending') {
+      return;
+    }
     if (userData.role === 'agent' || userData.role === 'employee') {
       fetchAgentData();
     } else if (userData.role === 'landlord') {
@@ -569,14 +573,27 @@ export default function DashboardScreen() {
     return <View style={s.loading}><ActivityIndicator size="large" color={theme.colors.primary} /></View>;
   }
 
+  const currentUser = userData;
+  if (!currentUser) {
+    return <View style={s.loading}><ActivityIndicator size="large" color={theme.colors.primary} /></View>;
+  }
+
   const role: 'agent' | 'landlord' | 'tenant' | 'employee' =
-    userData?.role === 'agent' || userData?.role === 'landlord' || userData?.role === 'tenant' || userData?.role === 'employee'
-      ? userData.role
+    currentUser.role === 'agent' || currentUser.role === 'landlord' || currentUser.role === 'tenant' || currentUser.role === 'employee'
+      ? currentUser.role
       : 'tenant';
   const legacyBannerSub = BANNER_SUB[role] ?? BANNER_SUB.tenant;
   const bannerTitle = `Hoş Geldin ${getDisplayName(userData?.full_name, userData?.email)}`;
   const bannerSub = getTodayGreetingDate();
-  const canViewReport = role === 'agent' || (role === 'employee' && hasFullEmployeeAccess(userData));
+  const canViewReport = role === 'agent' || (role === 'employee' && hasFullEmployeeAccess(currentUser));
+
+  if ((role === 'tenant' || role === 'landlord') && currentUser.status === 'pending') {
+    return (
+      <AnimatedScreen type="fade">
+        <PendingApprovalScreen userData={currentUser} onReminderSent={reloadUser} />
+      </AnimatedScreen>
+    );
+  }
 
   const openNotificationTarget = (type?: string, relatedId?: string | null) => {
     if (!type || !relatedId) return;
@@ -602,6 +619,10 @@ export default function DashboardScreen() {
     }
     if (type === 'announcement') {
       router.push('/agent/team?tab=announcements' as any);
+      return;
+    }
+    if (type === 'invite_reminder') {
+      router.push(`/agent/pending-invite-detail?id=${relatedId}` as any);
     }
   };
 

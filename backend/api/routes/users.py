@@ -172,6 +172,7 @@ def create_user(request: CreateUserRequest, current_user: dict = Depends(get_cur
             'email': request.email,
             'full_name': request.full_name,
             'role': request.role,
+            'status': 'active',
             'phone': request.phone,
             'city': request.city,
             'district': request.district,
@@ -210,7 +211,8 @@ def list_users(role: Optional[str] = None, current_user: dict = Depends(get_curr
         raise HTTPException(status_code=403, detail="Sinirli calisan rehber erisimine sahip degil")
 
     query = supabase.table('users').select(
-        'id, email, full_name, role, phone, city, district, employee_access_level, active, created_at'
+        'id, email, full_name, role, status, phone, city, district, employee_access_level, active, created_at, '
+        'invited_via_invite_id, invites:invited_via_invite_id(id, contact_label)'
     )
 
     if current_user["role"] == "agent":
@@ -221,9 +223,16 @@ def list_users(role: Optional[str] = None, current_user: dict = Depends(get_curr
     if role:
         query = query.eq('role', role)
 
-    result = query.execute()
+    query = query.eq('status', 'active')
 
-    return {"users": result.data}
+    result = query.execute()
+    users = result.data or []
+
+    if current_user["role"] not in ["admin", "agent"]:
+        for user in users:
+            user.pop("invites", None)
+
+    return {"users": users}
 
 
 @router.get("/{user_id}")

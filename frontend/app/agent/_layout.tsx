@@ -34,6 +34,9 @@ export default function AgentLayout() {
       <Stack.Screen name="add-tenant" options={getWizardScreenOptions(theme)} />
       <Stack.Screen name="edit-property" options={getWizardScreenOptions(theme)} />
       <Stack.Screen name="task-form" options={getWizardScreenOptions(theme)} />
+      <Stack.Screen name="invite" options={getWizardScreenOptions(theme)} />
+      <Stack.Screen name="pending-invites" options={getMainSurfaceScreenOptions(theme)} />
+      <Stack.Screen name="pending-invite-detail" options={getDetailScreenOptions(theme)} />
     </Stack>
   );
 }

@@ -179,6 +179,17 @@ export default function LandingScreen() {
             <Text style={styles.primaryButtonText}>Giriş Yap</Text>
             <Ionicons name="arrow-forward" size={20} color={theme.colors.textInverse} />
           </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.secondaryButton, !isSupabaseConfigured && styles.primaryButtonDisabled]}
+            onPress={() => router.push('/register' as never)}
+            disabled={!isSupabaseConfigured}
+            activeOpacity={0.9}
+            accessibilityLabel="Kayıt ekranına git"
+            accessibilityRole="button"
+          >
+            <Text style={styles.secondaryButtonText}>Kayıt Ol</Text>
+            <Ionicons name="key-outline" size={20} color={theme.colors.primary} />
+          </TouchableOpacity>
           <Text style={styles.ctaFootnote}>{brand.loginHelper}</Text>
         </Animated.View>
       </ScrollView>
@@ -520,6 +531,24 @@ const useStyles = createThemedStyles((theme) =>
     },
     primaryButtonText: {
       color: theme.colors.textInverse,
+      fontSize: theme.fontSize.base,
+      fontWeight: theme.fontWeight.bold,
+      letterSpacing: 0.2,
+    },
+    secondaryButton: {
+      minHeight: 56,
+      borderRadius: theme.borderRadius.xl,
+      borderWidth: 1,
+      borderColor: theme.colors.primaryLight,
+      backgroundColor: publicSurface.panel,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.xxl,
+    },
+    secondaryButtonText: {
+      color: theme.colors.primary,
       fontSize: theme.fontSize.base,
       fontWeight: theme.fontWeight.bold,
       letterSpacing: 0.2,

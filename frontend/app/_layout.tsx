@@ -94,6 +94,21 @@ function RootNavigator() {
   const bottomPadding = showGlobalNav ? GLOBAL_NAV_BASE_HEIGHT + Math.max(insets.bottom, 16) : 0;
 
   useEffect(() => {
+    const isPendingInviteUser =
+      (userData?.role === 'tenant' || userData?.role === 'landlord') && userData.status === 'pending';
+    if (!isPendingInviteUser) {
+      return;
+    }
+
+    if (pathname.startsWith('/tenant/') && pathname !== '/tenant/dashboard') {
+      router.replace('/tenant/dashboard' as any);
+    }
+    if (pathname.startsWith('/landlord/') && pathname !== '/landlord/dashboard') {
+      router.replace('/landlord/dashboard' as any);
+    }
+  }, [pathname, router, userData?.role, userData?.status]);
+
+  useEffect(() => {
     if (!isSupabaseConfigured) {
       return;
     }
@@ -105,7 +120,7 @@ function RootNavigator() {
         return;
       }
 
-      if (pathname === '/' || pathname === '/login' || pathname === '/set-password') {
+      if (pathname === '/' || pathname === '/login' || pathname === '/register' || pathname === '/set-password') {
         return;
       }
 

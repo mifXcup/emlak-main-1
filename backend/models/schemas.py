@@ -38,6 +38,29 @@ class LoginResponse(BaseModel):
 class ResolveLoginIdentifierRequest(BaseModel):
     identifier: str
 
+class CreateInviteRequest(BaseModel):
+    role: Literal["landlord", "tenant"]
+    contact_label: str
+    prefill_full_name: Optional[str] = None
+    prefill_phone: Optional[str] = None
+    prefill_email: Optional[str] = None
+
+class LookupInviteCodeRequest(BaseModel):
+    code: str
+
+class RegisterInviteRequest(BaseModel):
+    full_name: str
+    phone: Optional[str] = None
+    email: str
+    password: str
+
+class RegisterInviteCodeRequest(RegisterInviteRequest):
+    code: str
+
+class UpdatePendingInviteRequest(BaseModel):
+    action: Literal["approve", "update_label"]
+    contact_label: Optional[str] = None
+
 class CreateUserRequest(BaseModel):
     email: str
     password: Optional[str] = None

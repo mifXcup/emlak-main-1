@@ -9,6 +9,7 @@ import {
   Alert,
   StatusBar,
   RefreshControl,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -81,6 +82,25 @@ const useStyles = createThemedStyles((theme) =>
     },
     emptyButtonText: { color: theme.colors.textInverse, fontSize: theme.fontSize.base, fontWeight: theme.fontWeight.semibold },
     listContent: { padding: theme.spacing.lg },
+    searchWrap: {
+      marginHorizontal: theme.spacing.lg,
+      marginTop: theme.spacing.lg,
+      minHeight: 48,
+      borderRadius: theme.borderRadius.lg,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.lg,
+    },
+    searchInput: {
+      flex: 1,
+      minHeight: 48,
+      color: theme.colors.textPrimary,
+      fontSize: theme.fontSize.md,
+    },
     userCard: {
       flexDirection: 'row', alignItems: 'center',
       backgroundColor: theme.colors.surface,
@@ -96,6 +116,7 @@ const useStyles = createThemedStyles((theme) =>
     },
     userInfo: { flex: 1 },
     userName: { fontSize: theme.fontSize.base, fontWeight: theme.fontWeight.semibold, color: theme.colors.textPrimary, marginBottom: 2 },
+    contactLabel: { fontSize: theme.fontSize.xs, color: theme.colors.textMuted, marginBottom: 4 },
     userUsername: { fontSize: theme.fontSize.sm, color: theme.colors.textSecondary, marginBottom: 4 },
     phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
     userPhone: { fontSize: theme.fontSize.sm, color: theme.colors.textMuted },
@@ -112,6 +133,7 @@ export default function UserListScreen({ role }: Props) {
   const [refreshing, setRefreshing] = React.useState(false);
   const [users, setUsers] = React.useState<any[]>([]);
   const [currentUser, setCurrentUser] = React.useState<UserData | null>(null);
+  const [searchQuery, setSearchQuery] = React.useState('');
 
   const cfg = CONFIG[role];
   const canCreateUsers = canManageOfficeRecords(currentUser);
@@ -144,28 +166,51 @@ export default function UserListScreen({ role }: Props) {
     loadUsers();
   };
 
-  const renderUser = ({ item }: { item: any }) => (
-    <TouchableOpacity
-      style={styles.userCard}
-      activeOpacity={0.85}
-      onPress={() => router.push(`/agent/contact-detail?id=${item.id}` as any)}
-    >
-      <View style={styles.userIcon}>
-        <Ionicons name="person" size={24} color={theme.colors.primary} />
-      </View>
-      <View style={styles.userInfo}>
-        <Text style={styles.userName}>{item.full_name}</Text>
-        <Text style={styles.userUsername}>{item.email}</Text>
-        {item.phone && (
-          <View style={styles.phoneRow}>
-            <Ionicons name="call-outline" size={14} color={theme.colors.textMuted} />
-            <Text style={styles.userPhone}>{item.phone}</Text>
-          </View>
-        )}
-      </View>
-      <Ionicons name="chevron-forward" size={20} color={theme.colors.textMuted} />
-    </TouchableOpacity>
-  );
+  const getContactLabel = React.useCallback((item: any) => {
+    const invite = Array.isArray(item.invites) ? item.invites[0] : item.invites;
+    return currentUser?.role === 'agent' ? invite?.contact_label || '' : '';
+  }, [currentUser?.role]);
+
+  const filteredUsers = React.useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase('tr-TR');
+    if (!query) return users;
+    return users.filter((item) => {
+      const label = getContactLabel(item);
+      return (
+        (item.full_name || '').toLocaleLowerCase('tr-TR').includes(query) ||
+        (item.email || '').toLocaleLowerCase('tr-TR').includes(query) ||
+        (item.phone || '').toLocaleLowerCase('tr-TR').includes(query) ||
+        label.toLocaleLowerCase('tr-TR').includes(query)
+      );
+    });
+  }, [getContactLabel, searchQuery, users]);
+
+  const renderUser = ({ item }: { item: any }) => {
+    const contactLabel = getContactLabel(item);
+    return (
+      <TouchableOpacity
+        style={styles.userCard}
+        activeOpacity={0.85}
+        onPress={() => router.push(`/agent/contact-detail?id=${item.id}` as any)}
+      >
+        <View style={styles.userIcon}>
+          <Ionicons name="person" size={24} color={theme.colors.primary} />
+        </View>
+        <View style={styles.userInfo}>
+          <Text style={styles.userName}>{item.full_name}</Text>
+          {!!contactLabel && <Text style={styles.contactLabel}>Takma ad: {contactLabel}</Text>}
+          <Text style={styles.userUsername}>{item.email}</Text>
+          {item.phone && (
+            <View style={styles.phoneRow}>
+              <Ionicons name="call-outline" size={14} color={theme.colors.textMuted} />
+              <Text style={styles.userPhone}>{item.phone}</Text>
+            </View>
+          )}
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={theme.colors.textMuted} />
+      </TouchableOpacity>
+    );
+  };
 
   if (loading) {
     return (
@@ -216,15 +261,27 @@ export default function UserListScreen({ role }: Props) {
           )}
         </View>
       ) : (
-        <FlatList
-          data={users}
-          renderItem={renderUser}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.primary} />
-          }
-        />
+        <>
+          <View style={styles.searchWrap}>
+            <Ionicons name="search-outline" size={18} color={theme.colors.textMuted} />
+            <TextInput
+              style={styles.searchInput}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder={currentUser?.role === 'agent' ? 'Profil adi veya takma ad ara' : 'Profil adi ara'}
+              placeholderTextColor={theme.colors.textMuted}
+            />
+          </View>
+          <FlatList
+            data={filteredUsers}
+            renderItem={renderUser}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.listContent}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.primary} />
+            }
+          />
+        </>
       )}
     </SafeAreaView>
   );

@@ -49,6 +49,12 @@ export function usePushNotifications(userId: string | undefined) {
       const data = response.notification.request.content.data;
       const type = data?.type;
       const id = data?.id;
+      const route = data?.route;
+
+      if (typeof route === 'string' && route.startsWith('/')) {
+        router.push(route as never);
+        return;
+      }
 
       if (!type || !id) return;
 

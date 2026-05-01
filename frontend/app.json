@@ -17,6 +17,7 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSCameraUsageDescription": "Take photos of receipts and maintenance issues",
+        "NSContactsUsageDescription": "Select one contact to prefill an Evimos invite",
         "NSPhotoLibraryUsageDescription": "Select photos from your gallery",
         "NSMicrophoneUsageDescription": "Record audio for maintenance reports",
         "ITSAppUsesNonExemptEncryption": false
@@ -31,6 +32,7 @@
       "edgeToEdgeEnabled": true,
       "permissions": [
         "CAMERA",
+        "READ_CONTACTS",
         "READ_EXTERNAL_STORAGE",
         "WRITE_EXTERNAL_STORAGE"
       ]
@@ -42,6 +44,12 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Select one contact to prefill an Evimos invite"
+        }
+      ],
       [
         "expo-splash-screen",
         {

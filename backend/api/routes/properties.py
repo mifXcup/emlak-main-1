@@ -32,7 +32,7 @@ def _validate_related_user(
 ):
     result = (
         supabase.table("users")
-        .select("id, created_by")
+        .select("id, created_by, status")
         .eq("id", user_id)
         .eq("role", role)
         .single()
@@ -40,6 +40,8 @@ def _validate_related_user(
     )
     if not result.data:
         raise HTTPException(status_code=404, detail=missing_detail)
+    if result.data.get("status", "active") != "active":
+        raise HTTPException(status_code=400, detail="Bu kullanici henuz onaylanmamis")
 
     if current_user.get("role") == "admin":
         return result.data
@@ -258,7 +260,15 @@ def assign_tenant(request: AssignTenantRequest, current_user: dict = Depends(get
     if not can_manage_office_records(current_user):
         raise HTTPException(status_code=403, detail="Yalnizca agent kiraci atayabilir")
 
-    tenant = supabase.table('users').select('id').eq('id', request.tenant_id).eq('role', 'tenant').single().execute()
+    tenant = (
+        supabase.table('users')
+        .select('id, status')
+        .eq('id', request.tenant_id)
+        .eq('role', 'tenant')
+        .eq('status', 'active')
+        .single()
+        .execute()
+    )
     if not tenant.data:
         raise HTTPException(status_code=404, detail="Kiraci bulunamadi")
 

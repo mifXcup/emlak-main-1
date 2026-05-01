@@ -124,14 +124,19 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const token = await getAccessToken();
   const url = buildApiUrl(path, options.query);
 
-  const response = await fetch(url.toString(), {
-    method: options.method || 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), {
+      method: options.method || 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (error: any) {
+    throw new Error(`Backend baglantisi kurulamadi (${url.origin}). ${error?.message || 'Ag istegi basarisiz oldu'}`);
+  }
 
   if (!response.ok) {
     const error = await buildApiRequestError(response, url.pathname, 'API istegi basarisiz oldu');
@@ -159,13 +164,18 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 export async function publicApiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const url = buildApiUrl(path, options.query);
 
-  const response = await fetch(url.toString(), {
-    method: options.method || 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), {
+      method: options.method || 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (error: any) {
+    throw new Error(`Backend baglantisi kurulamadi (${url.origin}). ${error?.message || 'Ag istegi basarisiz oldu'}`);
+  }
 
   if (!response.ok) {
     throw await buildApiRequestError(response, url.pathname, 'API istegi basarisiz oldu');
@@ -539,6 +549,144 @@ export function resolveLoginIdentifier(identifier: string) {
   return publicApiRequest<{ email: string; resolved: boolean }>('/auth/resolve-identifier', {
     method: 'POST',
     body: { identifier },
+  });
+}
+
+export type InviteRole = 'tenant' | 'landlord';
+
+export type PendingInviteUser = {
+  id: string;
+  email: string;
+  full_name: string;
+  phone?: string | null;
+  role: InviteRole;
+  status: 'pending' | 'active';
+  created_at: string;
+  invited_via_invite_id?: string | null;
+  invites?: {
+    id: string;
+    contact_label?: string;
+    role: InviteRole;
+    office_owner_id: string;
+    prefill_full_name?: string | null;
+    prefill_phone?: string | null;
+    prefill_email?: string | null;
+    last_reminded_at?: string | null;
+    reminder_count?: number;
+    created_at: string;
+  } | null;
+};
+
+export type PublicInvitePayload = {
+  valid: boolean;
+  role: InviteRole;
+  contact_label: string;
+  office_name: string;
+  expires_at: string;
+  prefill_full_name?: string | null;
+  prefill_phone?: string | null;
+  prefill_email?: string | null;
+};
+
+export function createInvite(payload: {
+  role: InviteRole;
+  contact_label: string;
+  prefill_full_name?: string | null;
+  prefill_phone?: string | null;
+  prefill_email?: string | null;
+}) {
+  return apiRequest<{ invite: any; token: string; code: string; link: string }>('/invites', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function getPublicInvite(token: string) {
+  return publicApiRequest<PublicInvitePayload>(`/public/invites/${token}`);
+}
+
+export function lookupPublicInviteCode(code: string) {
+  return publicApiRequest<PublicInvitePayload>('/public/invites/lookup-code', {
+    method: 'POST',
+    body: { code },
+  });
+}
+
+export function registerPublicInvite(
+  token: string,
+  payload: {
+    full_name: string;
+    phone?: string | null;
+    email: string;
+    password: string;
+  }
+) {
+  return publicApiRequest<{ success: boolean; user_id: string; role: InviteRole; status: 'pending' }>(
+    `/public/invites/${token}/register`,
+    {
+      method: 'POST',
+      body: payload,
+    }
+  );
+}
+
+export function registerPublicInviteCode(
+  code: string,
+  payload: {
+    full_name: string;
+    phone?: string | null;
+    email: string;
+    password: string;
+  }
+) {
+  return publicApiRequest<{ success: boolean; user_id: string; role: InviteRole; status: 'pending' }>(
+    '/public/invites/register-code',
+    {
+      method: 'POST',
+      body: { code, ...payload },
+    }
+  );
+}
+
+export function listPendingInvites(params?: { role?: InviteRole | 'all' }) {
+  return apiRequest<{ pending: PendingInviteUser[] }>('/invites/pending', {
+    query: {
+      role: params?.role === 'all' ? undefined : params?.role,
+    },
+  });
+}
+
+export function getPendingInviteDetail(userId: string) {
+  return apiRequest<{ pending: PendingInviteUser }>(`/invites/pending/${userId}`);
+}
+
+export function approvePendingInvite(userId: string) {
+  return apiRequest<{ success: boolean; user: any }>(`/invites/pending/${userId}`, {
+    method: 'PATCH',
+    body: { action: 'approve' },
+  });
+}
+
+export function updatePendingInviteLabel(userId: string, contactLabel: string) {
+  return apiRequest<{ success: boolean; invite: any }>(`/invites/pending/${userId}`, {
+    method: 'PATCH',
+    body: { action: 'update_label', contact_label: contactLabel },
+  });
+}
+
+export function rejectPendingInvite(userId: string) {
+  return apiRequest<{ success: boolean }>(`/invites/pending/${userId}`, {
+    method: 'DELETE',
+  });
+}
+
+export function remindPendingInvite() {
+  return apiRequest<{
+    success: boolean;
+    cooldown_seconds: number;
+    next_allowed_at?: string;
+  }>('/invites/remind', {
+    method: 'POST',
   });
 }
 

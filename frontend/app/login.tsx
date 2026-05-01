@@ -132,23 +132,23 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
 
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={() => router.replace('/')}
-          style={styles.backButton}
-          accessibilityLabel="Açılış ekranına dön"
-          accessibilityRole="button"
-        >
-          <Ionicons name="arrow-back" size={18} color={theme.colors.textPrimary} />
-          <Text style={styles.backButtonText}>Açılışa dön</Text>
-        </TouchableOpacity>
-      </View>
-
       <KeyboardAwareScrollView
         scrollRef={scrollRef}
         containerStyle={styles.keyboardView}
         contentContainerStyle={styles.contentContainer}
       >
+        <View style={styles.topBar}>
+          <TouchableOpacity
+            onPress={() => router.replace('/')}
+            style={styles.backButton}
+            accessibilityLabel="Açılış ekranına dön"
+            accessibilityRole="button"
+          >
+            <Ionicons name="arrow-back" size={18} color={theme.colors.textPrimary} />
+            <Text style={styles.backButtonText}>Açılışa dön</Text>
+          </TouchableOpacity>
+        </View>
+
         <Animated.View entering={FadeInDown.duration(420)} style={styles.heroCard}>
           <View style={styles.heroGlow} />
           <View style={styles.heroBadge}>
@@ -293,7 +293,7 @@ const useStyles = createThemedStyles((theme) =>
     },
     topBar: {
       paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.sm,
+      paddingTop: 0,
     },
     backButton: {
       alignSelf: 'flex-start',

@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.cors import CORSMiddleware
 
-from api.routes import admin, auth, dashboard, maintenance, properties, receipts, team, users
+from api.routes import admin, auth, dashboard, invites, maintenance, properties, receipts, team, users
 from core.database import supabase as db
 
 DEFAULT_ALLOWED_ORIGINS = [
@@ -24,6 +24,9 @@ DEFAULT_ALLOWED_ORIGINS = [
     "http://localhost:19001",
     "http://127.0.0.1:19000",
     "http://127.0.0.1:19001",
+    "http://localhost:8083",
+    "http://127.0.0.1:8083",
+    "http://192.168.1.113:8083",
     "https://emlak-main-1-production.up.railway.app",
 ]
 AUTH_RESOLVE_RATE_LIMIT_WINDOW_SECONDS = int(os.environ.get("AUTH_RESOLVE_RATE_LIMIT_WINDOW_SECONDS", "60"))
@@ -55,6 +58,7 @@ app.include_router(maintenance.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(team.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
+app.include_router(invites.router, prefix="/api")
 
 allowed_origins = _parse_allowed_origins()
 

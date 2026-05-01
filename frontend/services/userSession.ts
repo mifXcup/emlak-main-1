@@ -19,6 +19,7 @@ export type UserData = {
   auth_id: string;
   email: string;
   role: string;
+  status?: 'pending' | 'active' | null;
   full_name: string;
   phone: string | null;
   city: string | null;
@@ -26,6 +27,10 @@ export type UserData = {
   avatar_url: string | null;
   created_at: string | null;
   created_by?: string | null;
+  invited_via_invite_id?: string | null;
+  inviteContactLabel?: string | null;
+  inviteOfficeName?: string | null;
+  inviteLastRemindedAt?: string | null;
   agency_id?: string | null;
   employee_access_level?: 'full' | 'limited' | null;
   brand_color_primary?: string | null;
@@ -36,6 +41,7 @@ export type UserData = {
 };
 
 type AgencyBrandRow = {
+  name?: string | null;
   brand_color_primary?: string | null;
   brand_color_secondary?: string | null;
 };
@@ -45,6 +51,7 @@ type UserBrandRow = {
   auth_id?: string | null;
   email: string;
   role: string;
+  status?: 'pending' | 'active' | null;
   full_name: string;
   phone?: string | null;
   city?: string | null;
@@ -52,6 +59,7 @@ type UserBrandRow = {
   avatar_url?: string | null;
   created_at?: string | null;
   created_by?: string | null;
+  invited_via_invite_id?: string | null;
   agency_id?: string | null;
   employee_access_level?: 'full' | 'limited' | null;
   brand_color_primary?: string | null;
@@ -59,6 +67,15 @@ type UserBrandRow = {
   preferred_currency?: Currency | null;
   preferred_theme?: BackendThemePreference | null;
   agencies?: AgencyBrandRow | AgencyBrandRow[] | null;
+  invites?: {
+    contact_label?: string | null;
+    last_reminded_at?: string | null;
+    office_owner_id?: string | null;
+    office_owner?: {
+      full_name?: string | null;
+      agencies?: AgencyBrandRow | AgencyBrandRow[] | null;
+    } | null;
+  } | null;
 };
 
 function normalizeAgencyRelation(agency: AgencyBrandRow | AgencyBrandRow[] | null | undefined) {
@@ -117,6 +134,7 @@ async function fetchUserBrandProfileById(userId: string) {
       id,
       email,
       role,
+      status,
       full_name,
       phone,
       city,
@@ -124,13 +142,28 @@ async function fetchUserBrandProfileById(userId: string) {
       avatar_url,
       created_at,
       created_by,
+      invited_via_invite_id,
       agency_id,
       employee_access_level,
       brand_color_primary,
       brand_color_secondary,
       agencies:agency_id (
+        name,
         brand_color_primary,
         brand_color_secondary
+      ),
+      invites:invited_via_invite_id (
+        contact_label,
+        last_reminded_at,
+        office_owner_id,
+        office_owner:office_owner_id (
+          full_name,
+          agencies:agency_id (
+            name,
+            brand_color_primary,
+            brand_color_secondary
+          )
+        )
       )
     `)
     .eq('id', userId)
@@ -172,6 +205,7 @@ export async function buildUserDataForSession(authId: string) {
       auth_id,
       email,
       role,
+      status,
       full_name,
       phone,
       city,
@@ -179,6 +213,7 @@ export async function buildUserDataForSession(authId: string) {
       avatar_url,
       created_at,
       created_by,
+      invited_via_invite_id,
       agency_id,
       employee_access_level,
       brand_color_primary,
@@ -186,8 +221,22 @@ export async function buildUserDataForSession(authId: string) {
       preferred_currency,
       preferred_theme,
       agencies:agency_id (
+        name,
         brand_color_primary,
         brand_color_secondary
+      ),
+      invites:invited_via_invite_id (
+        contact_label,
+        last_reminded_at,
+        office_owner_id,
+        office_owner:office_owner_id (
+          full_name,
+          agencies:agency_id (
+            name,
+            brand_color_primary,
+            brand_color_secondary
+          )
+        )
       )
     `)
     .eq('auth_id', authId)
@@ -209,6 +258,7 @@ export async function buildUserDataForSession(authId: string) {
     auth_id: ownProfile.auth_id || authId,
     email: ownProfile.email,
     role: ownProfile.role,
+    status: ownProfile.status || 'active',
     full_name: ownProfile.full_name,
     phone: ownProfile.phone || null,
     city: ownProfile.city || null,
@@ -216,6 +266,13 @@ export async function buildUserDataForSession(authId: string) {
     avatar_url: ownProfile.avatar_url || null,
     created_at: ownProfile.created_at || null,
     created_by: ownProfile.created_by || null,
+    invited_via_invite_id: ownProfile.invited_via_invite_id || null,
+    inviteContactLabel: ownProfile.invites?.contact_label || null,
+    inviteOfficeName:
+      normalizeAgencyRelation(ownProfile.invites?.office_owner?.agencies)?.name ||
+      ownProfile.invites?.office_owner?.full_name ||
+      null,
+    inviteLastRemindedAt: ownProfile.invites?.last_reminded_at || null,
     agency_id: ownProfile.agency_id || null,
     employee_access_level: ownProfile.employee_access_level || null,
     brand_color_primary: ownProfile.brand_color_primary || null,

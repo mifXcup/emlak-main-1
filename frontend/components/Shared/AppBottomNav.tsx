@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -65,11 +65,10 @@ type FabAction = {
 const FAB_ACTIONS: Partial<Record<Role, FabAction[]>> = {
   admin: [{ icon: 'domain-add', label: 'Yeni Şirket', route: '/admin/create-company', position: 'center', large: true }],
   agent: [
-    { icon: 'person-add', label: 'Ev Sahibi', route: '/agent/create-user?type=landlord', position: 'left' },
-    { icon: 'domain-add', label: 'Mülk', route: '/agent/create-property', position: 'center', large: true },
-    { icon: 'group-add', label: 'Kiracı', route: '/agent/create-user?type=tenant', position: 'right' },
+    { icon: 'person-add', label: 'Davet', route: '/agent/invite', position: 'left' },
+    { icon: 'pending-actions', label: 'Onay', route: '/agent/pending-invites', position: 'right' },
   ],
-  employee: [{ icon: 'domain-add', label: 'Mülk', route: '/agent/create-property', position: 'center', large: true }],
+  employee: [],
   tenant: [
     { icon: 'build', label: 'Arıza Bildir', route: '/tenant/maintenance-request', position: 'left' },
     { icon: 'receipt', label: 'Ödeme Bildir', route: '/tenant/upload-receipt', position: 'right' },
@@ -81,6 +80,8 @@ const HIDDEN_FOR_LOCAL_NAV: Record<string, true> = {
   '/agent/add-tenant': true,
   '/agent/contact-detail': true,
   '/agent/create-user': true,
+  '/agent/invite': true,
+  '/agent/pending-invite-detail': true,
   '/agent/team-member': true,
   '/agent/task-form': true,
   '/landlord/property-detail': true,
@@ -112,10 +113,11 @@ type AnimatedNavButtonProps = {
   active: boolean;
   label: string;
   icon: IconName;
+  locked?: boolean;
   onPress: () => void;
 };
 
-function AnimatedNavButton({ active, label, icon, onPress }: AnimatedNavButtonProps) {
+function AnimatedNavButton({ active, label, icon, locked, onPress }: AnimatedNavButtonProps) {
   const theme = useAppTheme();
   const styles = useStyles();
   const scale = useSharedValue(active ? 1 : 0.94);
@@ -133,11 +135,12 @@ function AnimatedNavButton({ active, label, icon, onPress }: AnimatedNavButtonPr
   }));
 
   const color = active ? theme.colors.copper : theme.colors.textMuted;
+  const displayIcon = locked ? 'lock-closed-outline' : (active ? (icon.replace('-outline', '') as IconName) : icon);
 
   return (
     <Pressable onPress={onPress} style={styles.navButton}>
       <Animated.View style={[styles.navInner, animatedStyle]}>
-        <Ionicons name={active ? (icon.replace('-outline', '') as IconName) : icon} size={22} color={color} />
+        <Ionicons name={displayIcon as IconName} size={22} color={color} />
         <Text style={[styles.navLabel, { color }]}>{label}</Text>
       </Animated.View>
     </Pressable>
@@ -155,6 +158,8 @@ export default function AppBottomNav() {
   const [fabOpen, setFabOpen] = useState(false);
   const fabProgress = useSharedValue(0);
   const fabRotation = useSharedValue(0);
+  const isPendingInviteUser =
+    (userData?.role === 'tenant' || userData?.role === 'landlord') && userData.status === 'pending';
 
   const toggleFab = () => {
     if (fabOpen) {
@@ -208,13 +213,17 @@ export default function AppBottomNav() {
   const navItems = ROLE_NAV_ITEMS[role];
   const fabActions = role === 'employee'
     ? (hasFullEmployeeAccess(userData) ? [
-        { icon: 'person-add', label: 'Ev Sahibi', route: '/agent/create-user?type=landlord', position: 'left' as const },
+        { icon: 'person-add', label: 'Davet', route: '/agent/invite', position: 'left' as const },
         { icon: 'domain-add', label: 'Mülk', route: '/agent/create-property', position: 'center' as const, large: true },
-        { icon: 'group-add', label: 'Kiracı', route: '/agent/create-user?type=tenant', position: 'right' as const },
+        { icon: 'pending-actions', label: 'Onay', route: '/agent/pending-invites', position: 'right' as const },
       ] : [])
-    : (role ? FAB_ACTIONS[role] : undefined);
+    : (isPendingInviteUser ? [] : (role ? FAB_ACTIONS[role] : undefined));
   const hasFab = !!fabActions && fabActions.length > 0;
   const handlePrimaryNavigation = (path: string) => {
+    if (isPendingInviteUser && !path.endsWith('/dashboard')) {
+      Alert.alert('Hesap onayı bekleniyor', 'Hesabınız onaylanınca bu alan açılacak.');
+      return;
+    }
     if (matchActivePath(pathname, path)) {
       return;
     }
@@ -240,6 +249,7 @@ export default function AppBottomNav() {
                   active={matchActivePath(pathname, item.path)}
                   label={item.label}
                   icon={item.icon}
+                  locked={isPendingInviteUser && !item.path.endsWith('/dashboard')}
                   onPress={() => handlePrimaryNavigation(item.path)}
                 />
               ))}
@@ -303,6 +313,7 @@ export default function AppBottomNav() {
                   active={matchActivePath(pathname, item.path)}
                   label={item.label}
                   icon={item.icon}
+                  locked={isPendingInviteUser && !item.path.endsWith('/dashboard')}
                   onPress={() => handlePrimaryNavigation(item.path)}
                 />
               ))}
@@ -314,6 +325,7 @@ export default function AppBottomNav() {
                 active={matchActivePath(pathname, item.path)}
                 label={item.label}
                 icon={item.icon}
+                locked={isPendingInviteUser && !item.path.endsWith('/dashboard')}
                 onPress={() => handlePrimaryNavigation(item.path)}
               />
             ))
