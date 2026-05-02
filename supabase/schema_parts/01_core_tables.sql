@@ -392,15 +392,58 @@ CREATE TABLE IF NOT EXISTS public.announcement_recipients (
   PRIMARY KEY (announcement_id, user_id)
 );
 
--- ── 1.16 team_messages ───────────────────────────────────────
--- team_messages icin RLS politikalari eksiktir (kritik bulgu #5)
-CREATE TABLE IF NOT EXISTS public.team_messages (
-  id         UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  office_id  UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  sender_id  UUID REFERENCES public.users(id) ON DELETE SET NULL,
-  body       TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+-- ── 1.17 professions ────────────────────────────────────────
+-- Teknikçi meslekleri (Elektrikçi, Sıvacı, vb.)
+CREATE TABLE IF NOT EXISTS public.professions (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  category TEXT DEFAULT 'Teknik Destek',
+  created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- ── 1.18 office_contacts ────────────────────────────────────
+-- Teknik destek rehberi (Usta/Teknikçiler)
+CREATE TABLE IF NOT EXISTS public.office_contacts (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  office_id UUID NOT NULL REFERENCES public.agencies(id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  email TEXT,
+  profession TEXT NOT NULL,
+  created_by UUID NOT NULL REFERENCES public.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  deleted_at TIMESTAMPTZ,
+  deleted_by UUID REFERENCES public.users(id) ON DELETE SET NULL
+);
+
+-- Soft-delete protected unique constraint
+CREATE UNIQUE INDEX IF NOT EXISTS idx_office_contacts_active_phone
+ON public.office_contacts(office_id, phone)
+WHERE deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_office_contacts_office_id
+ON public.office_contacts(office_id);
+
+-- ── 1.19 contact_nicknames ───────────────────────────────────
+-- Her kullanıcının kişilere verdiği takma adlar
+CREATE TABLE IF NOT EXISTS public.contact_nicknames (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  contact_id UUID NOT NULL REFERENCES public.office_contacts(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  nickname TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(contact_id, user_id)
+);
+
+-- ── Add maintenance_requests technician columns ─────────────
+-- Arızaya atanan usta ve silinmiş usta snapshot'ı
+ALTER TABLE IF EXISTS public.maintenance_requests
+ADD COLUMN IF NOT EXISTS assigned_technician_id UUID REFERENCES public.office_contacts(id) ON DELETE SET NULL,
+ADD COLUMN IF NOT EXISTS assigned_technician_snapshot JSONB;
+
+CREATE INDEX IF NOT EXISTS idx_maintenance_assigned_technician
+ON public.maintenance_requests(assigned_technician_id);
 
 -- ============================================================

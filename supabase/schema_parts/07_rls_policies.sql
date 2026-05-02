@@ -471,24 +471,90 @@ CREATE POLICY "ann_recipients_update" ON public.announcement_recipients
   WITH CHECK (user_id = public.get_current_user_id());
 
 
--- ── TEAM_MESSAGES ───────────────────────────────────────────
--- Uyari: 25_team_messages.sql'de RLS tanimlanmamisti.
-DROP POLICY IF EXISTS "team_messages_read"   ON public.team_messages;
-DROP POLICY IF EXISTS "team_messages_insert" ON public.team_messages;
+-- ── OFFICE_CONTACTS (Teknikçi Rehberi) ──────────────────────
+DROP POLICY IF EXISTS "office_contacts_agent_read" ON public.office_contacts;
+DROP POLICY IF EXISTS "office_contacts_employee_read" ON public.office_contacts;
+DROP POLICY IF EXISTS "office_contacts_tenant_read" ON public.office_contacts;
+DROP POLICY IF EXISTS "office_contacts_insert" ON public.office_contacts;
+DROP POLICY IF EXISTS "office_contacts_update" ON public.office_contacts;
+DROP POLICY IF EXISTS "office_contacts_delete" ON public.office_contacts;
 
--- Ayni ofis sahibine bagli kullanicilar mesajlari gorebilir
-CREATE POLICY "team_messages_read" ON public.team_messages
+-- Agent: Kendi ofisin tüm kontaktları (aktif + silinmiş)
+CREATE POLICY "office_contacts_agent_read" ON public.office_contacts
   FOR SELECT USING (
     office_id = public.get_current_office_owner_id()
-    OR public.get_current_user_role() = 'admin'
+    AND public.get_current_user_role() = 'agent'
   );
 
--- Ayni ofis sahibine bagli kullanicilar mesaj gonderebilir
-CREATE POLICY "team_messages_insert" ON public.team_messages
+-- Employee: Kendi ofisin aktif kontaktları (full access only)
+CREATE POLICY "office_contacts_employee_read" ON public.office_contacts
+  FOR SELECT USING (
+    office_id = public.get_current_office_owner_id()
+    AND public.get_current_user_role() = 'employee'
+    AND deleted_at IS NULL
+  );
+
+-- Tenant/Landlord: Aktif kontaktları görür (maintenance sahibi olmaları şartıyla)
+CREATE POLICY "office_contacts_tenant_read" ON public.office_contacts
+  FOR SELECT USING (
+    deleted_at IS NULL
+    AND office_id = (
+      SELECT COALESCE(p.agency_id, a.id)
+      FROM public.properties p
+      JOIN public.agencies a ON p.agent_id = a.id
+      WHERE p.id IN (
+        SELECT property_id FROM public.maintenance_requests
+        WHERE assigned_technician_id = office_contacts.id
+      )
+      LIMIT 1
+    )
+  );
+
+-- Insert: Agent + Full Employee
+CREATE POLICY "office_contacts_insert" ON public.office_contacts
   FOR INSERT WITH CHECK (
     office_id = public.get_current_office_owner_id()
-    AND sender_id = public.get_current_user_id()
+    AND (
+      public.get_current_user_role() = 'agent'
+      OR (
+        public.get_current_user_role() = 'employee'
+        AND public.is_full_employee()
+      )
+    )
   );
+
+-- Update: Creator + Agent
+CREATE POLICY "office_contacts_update" ON public.office_contacts
+  FOR UPDATE USING (
+    office_id = public.get_current_office_owner_id()
+    AND (
+      created_by = public.get_current_user_id()
+      OR public.get_current_user_role() = 'agent'
+    )
+  );
+
+-- Delete (soft): Creator + Agent
+CREATE POLICY "office_contacts_delete" ON public.office_contacts
+  FOR UPDATE USING (
+    office_id = public.get_current_office_owner_id()
+    AND (
+      created_by = public.get_current_user_id()
+      OR public.get_current_user_role() = 'agent'
+    )
+  );
+
+-- ── CONTACT_NICKNAMES (Özel Takma Adlar) ────────────────────
+DROP POLICY IF EXISTS "contact_nicknames_read" ON public.contact_nicknames;
+DROP POLICY IF EXISTS "contact_nicknames_write" ON public.contact_nicknames;
+
+-- Sadece kendi nickname'larını görür
+CREATE POLICY "contact_nicknames_read" ON public.contact_nicknames
+  FOR SELECT USING (user_id = public.get_current_user_id());
+
+-- Sadece kendi nickname'larını yönetir
+CREATE POLICY "contact_nicknames_write" ON public.contact_nicknames
+  FOR ALL USING (user_id = public.get_current_user_id())
+  WITH CHECK (user_id = public.get_current_user_id());
 
 
 -- ============================================================
