@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.cors import CORSMiddleware
 
-from api.routes import admin, auth, dashboard, invites, maintenance, properties, receipts, team, users
+from api.routes import admin, auth, contacts, dashboard, invites, maintenance, professions, properties, receipts, team, users
 from core.database import supabase as db
 
 DEFAULT_ALLOWED_ORIGINS = [
@@ -59,6 +59,8 @@ app.include_router(dashboard.router, prefix="/api")
 app.include_router(team.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(invites.router, prefix="/api")
+app.include_router(contacts.router, prefix="/api")
+app.include_router(professions.router, prefix="/api")
 
 allowed_origins = _parse_allowed_origins()
 

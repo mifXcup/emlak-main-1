@@ -848,3 +848,64 @@ export async function uploadAdminPublicFile(payload: {
 
   return (await response.json()) as { path: string; public_url: string };
 }
+
+export const appApi = {
+  get: (path: string, query?: Record<string, any>) =>
+    apiRequest(path, { query }),
+
+  post: (path: string, body?: any) =>
+    apiRequest(path, { method: 'POST', body }),
+
+  patch: (path: string, body?: any) =>
+    apiRequest(path, { method: 'PATCH', body }),
+
+  delete: (path: string) =>
+    apiRequest(path, { method: 'DELETE' }),
+
+  listProfessions: () =>
+    apiRequest<{ professions: Array<{ id: number; name: string }> }>(
+      '/professions',
+      { method: 'GET' }
+    ),
+
+  createOfficeContact: (payload: {
+    full_name: string;
+    phone: string;
+    profession: string;
+    email?: string;
+  }) =>
+    apiRequest('/office-contacts/create', {
+      method: 'POST',
+      body: payload,
+    }),
+
+  listOfficeContacts: (filters?: { search?: string; profession?: string }) =>
+    apiRequest<{ contacts: any[] }>('/office-contacts', {
+      query: filters,
+    }),
+
+  getOfficeContact: (id: string) =>
+    apiRequest(`/office-contacts/${id}`, {
+      method: 'GET',
+    }),
+
+  updateOfficeContact: (
+    id: string,
+    payload: {
+      full_name?: string;
+      phone?: string;
+      profession?: string;
+      email?: string;
+    }
+  ) =>
+    apiRequest(`/office-contacts/${id}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+
+  deleteOfficeContact: (id: string) =>
+    apiRequest(`/office-contacts/${id}`, {
+      method: 'DELETE',
+    }),
+};
+}

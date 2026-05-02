@@ -26,15 +26,6 @@ class MaintenanceStatus(str):
     REJECTED = "rejected"
 
 # Request/Response Models
-class LoginRequest(BaseModel):
-    email: str
-    password: str
-
-class LoginResponse(BaseModel):
-    token: str
-    user: dict
-
-
 class ResolveLoginIdentifierRequest(BaseModel):
     identifier: str
 

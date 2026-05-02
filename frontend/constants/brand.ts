@@ -10,7 +10,7 @@ export const brand = {
   heroEyebrow: 'Operasyonları sadeleştirin',
   heroTitle: 'Kira, bakım ve belge akışını tek merkezde toplayın.',
   heroSubtitle:
-    'Evimos, emlak ofisi, ev sahibi ve kiracı arasındaki günlük mülk operasyonlarını sakin, görünür ve güvenilir bir akışta birleştirir.',
+    'EvimOs, emlak ofisi, ev sahibi ve kiracı arasındaki günlük mülk operasyonlarını sakin, görünür ve güvenilir bir akışta birleştirir.',
   heroFootnote: 'Tek oturum. Tek operasyon zemini. Daha az dağınıklık.',
   loginEyebrow: 'Güvenli giriş',
   loginTitle: 'Yetkili kullanıcılar için tek erişim noktası.',

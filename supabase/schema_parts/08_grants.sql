@@ -44,5 +44,14 @@ GRANT ALL ON public.team_tasks, public.announcements,
             public.announcement_recipients, public.team_messages
   TO service_role;
 
+-- professions: herkes okuyabilir (dropdown için)
+GRANT SELECT ON public.professions TO authenticated, anon;
+GRANT ALL    ON public.professions TO service_role;
+
+-- office_contacts: agent ve employee yönetir, tenant/landlord okur (RLS ile kısıtlı)
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.office_contacts       TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.contact_nicknames    TO authenticated;
+GRANT ALL ON public.office_contacts, public.contact_nicknames TO service_role;
+
 
 -- ============================================================

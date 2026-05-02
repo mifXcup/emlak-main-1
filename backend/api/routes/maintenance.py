@@ -26,6 +26,7 @@ from models.schemas import (
     MaintenanceTransitionRequest,
     TenantMaintenanceReviewRequest,
 )
+import json
 
 router = APIRouter(prefix="/maintenance", tags=["maintenance"])
 logger = logging.getLogger(__name__)
@@ -363,5 +364,62 @@ def add_landlord_maintenance_note(
     notify_user(property_doc.get("agent_id"), "maintenance", "Ev Sahibinden Bilgi Notu", message, request_id)
     if property_doc.get("employee_id"):
         notify_user(property_doc.get("employee_id"), "maintenance", "Ev Sahibinden Bilgi Notu", message, request_id)
+
+    return {"success": True}
+
+
+@router.post("/{request_id}/assign-technician")
+def assign_technician(
+    request_id: str,
+    technician_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    """Assign a technician from office contacts to a maintenance request."""
+    maintenance_doc = get_maintenance_or_404(request_id)
+    property_doc = get_property_or_404(maintenance_doc["property_id"])
+    assert_can_manage_maintenance(current_user, maintenance_doc)
+
+    office_owner_id = get_office_owner_id(current_user)
+
+    technician = (
+        supabase.table("office_contacts")
+        .select("*")
+        .eq("id", technician_id)
+        .eq("office_id", office_owner_id)
+        .maybe_single()
+        .execute()
+    ).data
+
+    if not technician:
+        raise HTTPException(status_code=404, detail="Usta bulunamadı")
+
+    technician_snapshot = {
+        "id": technician["id"],
+        "full_name": technician["full_name"],
+        "phone": technician["phone"],
+        "profession": technician["profession"],
+        "email": technician.get("email"),
+        "deleted_at": technician.get("deleted_at"),
+        "assigned_at": _now(),
+    }
+
+    now = _now()
+    supabase.table("maintenance_requests").update({
+        "assigned_technician_id": technician_id,
+        "assigned_technician_snapshot": technician_snapshot,
+        "updated_at": now,
+    }).eq("id", request_id).execute()
+
+    _insert_log(
+        request_id,
+        current_user,
+        f"{technician['full_name']} ({technician['profession']}) görevlendirildi",
+        []
+    )
+
+    actor_name = current_user.get("full_name") or "Ofis"
+    message = f"{actor_name} tarafından {technician['full_name']} görevlendirildi"
+    notify_user(property_doc.get("tenant_id"), "maintenance", "Usta Atandı", message, request_id)
+    notify_user(property_doc.get("landlord_id"), "maintenance", "Usta Atandı", message, request_id)
 
     return {"success": True}

@@ -22,6 +22,7 @@ import {
   reviewMaintenanceAsTenant,
   transitionMaintenance,
 } from '../../services/appApi';
+import { appApi } from '../../services/appApi';
 import { supabase } from '../../services/supabase';
 import {
   createSignedStorageUrl,
@@ -42,6 +43,8 @@ import { ActionSlider } from './ActionSlider';
 import DetailSheetScaffold from './DetailSheetScaffold';
 import DocumentViewerModal from './DocumentViewerModal';
 import { MaintenanceFlow } from './MaintenanceFlow';
+import { AssignedTechnicianCard } from './AssignedTechnicianCard';
+import { TechnicianSelectModal } from './TechnicianSelectModal';
 
 interface MaintenanceDetailViewProps {
   requestId: string;
@@ -87,6 +90,9 @@ export const MaintenanceDetailView: React.FC<MaintenanceDetailViewProps> = ({
   const [viewerUrls, setViewerUrls] = useState<string[]>([]);
   const [viewerTitle, setViewerTitle] = useState<string | undefined>();
   const [viewerLoading, setViewerLoading] = useState(false);
+  const [showTechnicianModal, setShowTechnicianModal] = useState(false);
+  const [technicianContacts, setTechnicianContacts] = useState<any[]>([]);
+  const [technicianContactsLoading, setTechnicianContactsLoading] = useState(false);
 
   const loadRequest = useCallback(async () => {
     try {
@@ -150,6 +156,37 @@ export const MaintenanceDetailView: React.FC<MaintenanceDetailViewProps> = ({
 
     return uploads;
   };
+
+  const loadTechnicians = useCallback(async () => {
+    try {
+      setTechnicianContactsLoading(true);
+      const response = await appApi.listOfficeContacts();
+      setTechnicianContacts(response.contacts?.filter((c: any) => !c.deleted_at) || []);
+    } catch (error: any) {
+      Alert.alert('Hata', 'Ustalar yüklenemedi');
+    } finally {
+      setTechnicianContactsLoading(false);
+    }
+  }, []);
+
+  const handleAssignTechnician = useCallback(
+    async (technician: any) => {
+      try {
+        setSubmitting(true);
+        await appApi.post(`/maintenance/${requestId}/assign-technician`, {
+          technician_id: technician.id,
+        });
+        setShowTechnicianModal(false);
+        await loadRequest();
+        Alert.alert('Başarılı', 'Usta atandı');
+      } catch (error: any) {
+        Alert.alert('Hata', error.message || 'Usta ataması başarısız');
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [requestId, loadRequest]
+  );
 
   const resetComposer = () => {
     setNote('');
@@ -425,6 +462,37 @@ export const MaintenanceDetailView: React.FC<MaintenanceDetailViewProps> = ({
           </View>
         </Animated.View>
 
+        {manager && (
+          <Animated.View entering={FadeInUp.delay(200)} style={styles.technicianSection}>
+            <View style={styles.technicianHeader}>
+              <Text style={styles.sectionTitle}>Görevli Usta</Text>
+              <TouchableOpacity
+                onPress={() => {
+                  loadTechnicians();
+                  setShowTechnicianModal(true);
+                }}
+                disabled={submitting}
+                style={styles.assignBtn}
+              >
+                <MaterialIcons name="edit" size={16} color={theme.colors.textInverse} />
+                <Text style={styles.assignBtnText}>Usta Seç</Text>
+              </TouchableOpacity>
+            </View>
+            {request?.assigned_technician_snapshot ? (
+              <AssignedTechnicianCard
+                technician={request.assigned_technician_snapshot}
+                onAssign={() => {
+                  loadTechnicians();
+                  setShowTechnicianModal(true);
+                }}
+                canEdit={manager}
+              />
+            ) : (
+              <Text style={styles.noTechnicianText}>Henüz usta atanmadı</Text>
+            )}
+          </Animated.View>
+        )}
+
         {requestLogs.length > 0 && (
           <Animated.View entering={FadeInUp.delay(220)} style={styles.logsCard}>
             <Text style={styles.sectionTitle}>{tr.maintenance.logsTitle}</Text>
@@ -639,6 +707,14 @@ export const MaintenanceDetailView: React.FC<MaintenanceDetailViewProps> = ({
           <ActivityIndicator size="large" color={theme.colors.textInverse} />
         </View>
       )}
+
+      <TechnicianSelectModal
+        visible={showTechnicianModal}
+        contacts={technicianContacts}
+        loading={technicianContactsLoading}
+        onSelect={handleAssignTechnician}
+        onClose={() => setShowTechnicianModal(false)}
+      />
     </View>
   );
 };
@@ -1037,6 +1113,39 @@ const useStyles = createThemedStyles((theme) =>
       backgroundColor: theme.colors.overlayStrong,
       justifyContent: 'center',
       alignItems: 'center',
+    },
+    technicianSection: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: 12,
+      padding: 16,
+      marginBottom: 16,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    technicianHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    assignBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+      backgroundColor: theme.colors.primary,
+    },
+    assignBtnText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.colors.textInverse,
+    },
+    noTechnicianText: {
+      fontSize: 14,
+      color: theme.colors.textSecondary,
+      fontStyle: 'italic',
     },
   })
 );

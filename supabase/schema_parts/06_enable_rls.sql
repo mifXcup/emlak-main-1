@@ -24,6 +24,9 @@ ALTER TABLE public.team_tasks            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcements         ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcement_recipients ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.team_messages         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.professions           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.office_contacts       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.contact_nicknames     ENABLE ROW LEVEL SECURITY;
 
 
 -- ============================================================

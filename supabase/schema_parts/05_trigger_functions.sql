@@ -72,6 +72,18 @@ CREATE TRIGGER update_ad_campaigns_updated_at
   BEFORE UPDATE ON public.ad_campaigns
   FOR EACH ROW EXECUTE FUNCTION public.update_ad_campaigns_updated_at();
 
+-- office_contacts updated_at trigger
+DROP TRIGGER IF EXISTS handle_updated_at ON public.office_contacts;
+CREATE TRIGGER handle_updated_at
+  BEFORE UPDATE ON public.office_contacts
+  FOR EACH ROW EXECUTE FUNCTION public.update_modified_column();
+
+-- maintenance_requests updated_at trigger
+DROP TRIGGER IF EXISTS handle_updated_at ON public.maintenance_requests;
+CREATE TRIGGER handle_updated_at
+  BEFORE UPDATE ON public.maintenance_requests
+  FOR EACH ROW EXECUTE FUNCTION public.update_modified_column();
+
 -- calendar_events otomatik temizlik fonksiyonu (12_fix baz alan)
 CREATE OR REPLACE FUNCTION public.cleanup_old_calendar_events()
 RETURNS VOID LANGUAGE plpgsql AS $$

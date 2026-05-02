@@ -543,6 +543,14 @@ CREATE POLICY "office_contacts_delete" ON public.office_contacts
     )
   );
 
+-- ── PROFESSIONS (Meslekler) ────────────────────
+DROP POLICY IF EXISTS "professions_read" ON public.professions;
+
+-- Herkes tüm meslekleri okuyabilir (dropdown için)
+CREATE POLICY "professions_read" ON public.professions
+  FOR SELECT USING (TRUE);
+
+
 -- ── CONTACT_NICKNAMES (Özel Takma Adlar) ────────────────────
 DROP POLICY IF EXISTS "contact_nicknames_read" ON public.contact_nicknames;
 DROP POLICY IF EXISTS "contact_nicknames_write" ON public.contact_nicknames;

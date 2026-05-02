@@ -1,3 +1,6 @@
+import os
+import secrets
+import string
 import time
 from datetime import datetime
 from typing import Any, Optional
@@ -22,7 +25,17 @@ from models.schemas import (
     UpdateAgencyRequest,
 )
 
-DEFAULT_TRIAL_PASSWORD = "1234"
+
+def _get_default_password() -> str:
+    """Get default trial password from env or generate random."""
+    env_password = os.environ.get("DEFAULT_TRIAL_PASSWORD", "").strip()
+    if env_password:
+        return env_password
+    alphabet = string.ascii_letters + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(12))
+
+
+DEFAULT_TRIAL_PASSWORD = _get_default_password()
 UPLOAD_BUCKETS = {"avatars", "agency-branding", "ad-media"}
 ALLOWED_UPLOAD_CONTENT_TYPES = {
     "image/jpeg",

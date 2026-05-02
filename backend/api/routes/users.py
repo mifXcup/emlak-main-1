@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Depends
 from typing import Optional
 from datetime import datetime
+import re
 import time
 from core.database import supabase
 from models.schemas import CreateUserRequest, UpdateUserRequest
@@ -8,6 +9,28 @@ from core.security import get_current_user
 from core.access import can_manage_office_records, get_office_owner_id, is_admin, is_full_employee
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+
+def _normalize_phone(phone: str) -> Optional[str]:
+    """Normalize Turkish phone numbers to +90XXXXXXXXXX format."""
+    raw = (phone or "").strip()
+    if not raw:
+        return None
+
+    digits = re.sub(r"\D", "", raw)
+    if digits.startswith("00"):
+        digits = digits[2:]
+
+    if digits.startswith("90") and len(digits) == 12:
+        return f"+{digits}"
+    if digits.startswith("0") and len(digits) == 11:
+        return f"+90{digits[1:]}"
+    if len(digits) == 10:
+        return f"+90{digits}"
+    if raw.startswith("+") and 10 <= len(digits) <= 15:
+        return f"+{digits}"
+
+    return raw
 
 
 def _get_user_or_404(user_id: str):
@@ -107,6 +130,9 @@ def _assert_can_patch_user(current_user: dict, target_user: dict, requested_fiel
 @router.post("/create")
 def create_user(request: CreateUserRequest, current_user: dict = Depends(get_current_user)):
     office_owner_id = get_office_owner_id(current_user)
+
+    if request.phone:
+        request.phone = _normalize_phone(request.phone) or request.phone
 
     # Yetki kontrolu
     if request.role == "agent" and current_user["role"] != "admin":
@@ -281,7 +307,8 @@ def update_user(user_id: str, request: UpdateUserRequest, current_user: dict = D
             raise HTTPException(status_code=400, detail="Ad soyad bos olamaz")
         updates["full_name"] = full_name
     if request.phone is not None:
-        updates["phone"] = request.phone.strip() or None
+        normalized = _normalize_phone(request.phone)
+        updates["phone"] = normalized if normalized else (request.phone.strip() or None)
     if request.city is not None:
         updates["city"] = request.city.strip() or None
     if request.district is not None:
