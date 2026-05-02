@@ -3,8 +3,8 @@ import { Ionicons } from '@expo/vector-icons';
 type IconName = keyof typeof Ionicons.glyphMap;
 
 export const brand = {
-  appName: 'Evimos',
-  fullName: 'Evimos - Mülk Yönetim',
+  appName: 'EvimOs',
+  fullName: 'EvimOs - Mülk Yönetim',
   shortTitle: 'Mülk Yönetim',
   tagline: 'Sakin, görünür ve güvenilir mülk yönetimi',
   heroEyebrow: 'Operasyonları sadeleştirin',
@@ -18,6 +18,17 @@ export const brand = {
     'Ofis ekibi, ev sahipleri ve kiracılar aynı marka dili içinde kendi panellerine buradan ulaşır.',
   loginHelper:
     'Makbuz, bakım, ekip ve belge hareketleri oturum açtıktan sonra rolünüze göre şekillenir.',
+} as const;
+
+export const brandColors = {
+  // Logo colors
+  copperDark: '#8B6F47',
+  copperMain: '#C8925A',
+  copperLight: '#D4A574',
+  greenDark: '#2D6A4F',
+  greenMain: '#40916C',
+  greenLight: '#52B788',
+  brownDark: '#6B5C4D',
 } as const;
 
 export const publicSurface = {

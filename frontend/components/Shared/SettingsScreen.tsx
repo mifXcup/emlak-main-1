@@ -15,6 +15,7 @@ import { listUsers, updateUser } from '../../services/appApi';
 import { mapPreferenceToBackendTheme } from '../../services/preferences';
 import AnimatedHeaderScrollView from './AnimatedHeaderScrollView';
 import AnimatedScreen from './AnimatedScreen';
+import { EvimosSVGLogo } from './EvimosSVGLogo';
 
 const ROLE_LABELS: Record<string, string> = {
   agent:    'Emlakçı',
@@ -380,6 +381,15 @@ export default function SettingsScreen() {
       <View style={[s.menuCard, { marginBottom: 40 }]}>
         {renderMenuItem('logout', tr.auth.logout, handleSignOut, undefined, true)}
       </View>
+
+      {/* SETTINGS FOOTER - BRANDING */}
+      <View style={s.settingsFooter}>
+        <EvimosSVGLogo size={80} variant="icon" isDarkMode={theme.colors.background === '#000'} />
+        <Text style={s.footerAppName}>EvimOs</Text>
+        <Text style={s.footerSubtitle}>Mülk Yönetim</Text>
+        <Text style={s.footerVersion}>Sürüm 1.0.0</Text>
+        <Text style={s.footerCopyright}>© 2024 EvimOs. Tüm hakları saklıdır.</Text>
+      </View>
     </View>
   );
 
@@ -684,4 +694,10 @@ const useStyles = createThemedStyles((theme) => StyleSheet.create({
   modalClose:      { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.colors.surface2, justifyContent: 'center', alignItems: 'center' },
   modalBody:       { padding: 20 },
   modalText:       { fontSize: 14, lineHeight: 22, color: theme.colors.textSecondary },
+  // ── Settings Footer ──
+  settingsFooter:  { alignItems: 'center', paddingVertical: 32, paddingHorizontal: 20, marginTop: 40, borderTopWidth: 1, borderTopColor: theme.colors.divider },
+  footerAppName:   { fontSize: 20, fontWeight: '700', color: theme.colors.textPrimary, marginTop: 16 },
+  footerSubtitle:  { fontSize: 14, fontWeight: '500', color: theme.colors.textSecondary, marginTop: 4 },
+  footerVersion:   { fontSize: 12, color: theme.colors.textMuted, marginTop: 12 },
+  footerCopyright: { fontSize: 11, color: theme.colors.textMuted, marginTop: 6, textAlign: 'center' },
 }));

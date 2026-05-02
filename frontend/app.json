@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Evimos",
+    "name": "EvimOs",
     "slug": "evimos",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -17,7 +17,7 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSCameraUsageDescription": "Take photos of receipts and maintenance issues",
-        "NSContactsUsageDescription": "Select one contact to prefill an Evimos invite",
+        "NSContactsUsageDescription": "Select one contact to prefill an EvimOs invite",
         "NSPhotoLibraryUsageDescription": "Select photos from your gallery",
         "NSMicrophoneUsageDescription": "Record audio for maintenance reports",
         "ITSAppUsesNonExemptEncryption": false
@@ -47,7 +47,7 @@
       [
         "expo-contacts",
         {
-          "contactsPermission": "Select one contact to prefill an Evimos invite"
+          "contactsPermission": "Select one contact to prefill an EvimOs invite"
         }
       ],
       [
