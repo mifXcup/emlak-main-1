@@ -31,7 +31,6 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
     { label: 'Ana Sayfa', icon: 'home-outline', path: '/agent/dashboard' },
     { label: 'Mülkler', icon: 'business-outline', path: '/agent/properties' },
     { label: 'Talepler', icon: 'construct-outline', path: '/agent/maintenance' },
-    { label: 'Rehber', icon: 'people-outline', path: '/agent/office-contacts' },
     { label: 'Ekibim', icon: 'people-outline', path: '/agent/team' },
   ],
   employee: [
