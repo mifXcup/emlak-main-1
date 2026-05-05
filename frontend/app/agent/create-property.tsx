@@ -1338,7 +1338,7 @@ const useStyles = createThemedStyles((theme) => StyleSheet.create({
   stepDotLineDone: { backgroundColor: theme.colors.primary },
 
   // Scroll Content
-  stepContent: { padding: 16, paddingBottom: 32, gap: 16 },
+  stepContent: { padding: 16, paddingBottom: 100, gap: 12 },
   step1Content: { flex: 1, justifyContent: 'center', padding: 24 },
 
   // Card

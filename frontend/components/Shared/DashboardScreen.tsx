@@ -1238,8 +1238,8 @@ const useStyles = createThemedStyles((theme) => StyleSheet.create({
   notifBadgeText: { fontSize: 10, fontWeight: '800', color: theme.colors.white },
 
   // Scroll
-  scrollContent: { paddingBottom: 60 },
-  sectionPx: { paddingHorizontal: 16, marginTop: 12, marginBottom: 24 },
+  scrollContent: { paddingBottom: 110 },
+  sectionPx: { paddingHorizontal: 16, marginTop: 12, marginBottom: 20 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.textPrimary },
 
   // Banner

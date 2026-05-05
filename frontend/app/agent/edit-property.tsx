@@ -1083,7 +1083,7 @@ const useStyles = createThemedStyles((theme) => StyleSheet.create({
     borderColor: theme.colors.border,
   },
 
-  formContent: { padding: 14, paddingBottom: 120, gap: 12 },
+  formContent: { padding: 14, paddingBottom: 100, gap: 12 },
 
   // Card
   card: {
