@@ -21,6 +21,7 @@ import { isSupabaseConfigured, supabase } from '../services/supabase';
 import { usePushNotifications } from '../hooks/usePushNotifications';
 import { useUserData } from '../hooks/useUserData';
 import { loadPreferencesOnce } from '../hooks/usePreferences';
+import { useNetworkStatus } from '../hooks/useNetworkStatus';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {
   // Ignore duplicate calls during fast refresh.
@@ -38,6 +39,7 @@ function RootNavigator() {
   const { userData } = useUserData();
   const theme = useAppTheme();
   const { isReady, resolvedTheme, preference, setPreference, setBrandOverride } = useThemeController();
+  const { isOnline } = useNetworkStatus();
   usePushNotifications(userData?.id);
 
   useEffect(() => {
@@ -92,6 +94,13 @@ function RootNavigator() {
   const insets = useSafeAreaInsets();
   const showGlobalNav = shouldShowGlobalBottomNav(pathname);
   const bottomPadding = showGlobalNav ? GLOBAL_NAV_BASE_HEIGHT + Math.max(insets.bottom, 16) : 0;
+
+  // Offline detection: redirect to offline screen if no internet
+  useEffect(() => {
+    if (!isOnline && pathname !== '/offline') {
+      router.replace('/offline' as any);
+    }
+  }, [isOnline, pathname, router]);
 
   useEffect(() => {
     const isPendingInviteUser =
